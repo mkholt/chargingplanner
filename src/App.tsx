@@ -18,20 +18,13 @@ import {
   CarsProvider,
   PriceSettingsProvider,
   SettingsUIProvider,
+  SkodaProxyProvider,
+  SkodaVaultProvider,
   useCars,
   usePriceSettings,
   useSettingsUI,
 } from '@/contexts';
-import { useIsMobile, usePricesQuery } from '@/hooks';
-
-type FormInput = {
-  startPercent: number;
-  endPercent: number;
-  batterySize: number;
-  chargingSpeed: number;
-  earliest: string;
-  latest: string;
-};
+import { type FormInput, useIsMobile, usePricesQuery } from '@/hooks';
 
 const AppContent: React.FC = () => {
   const { t } = useTranslation();
@@ -150,11 +143,15 @@ const AppContent: React.FC = () => {
 // Wrap with all providers
 const App: React.FC = () => (
   <CarsProvider>
-    <PriceSettingsProvider>
-      <SettingsUIProvider>
-        <AppContent />
-      </SettingsUIProvider>
-    </PriceSettingsProvider>
+    <SkodaProxyProvider>
+      <SkodaVaultProvider>
+        <PriceSettingsProvider>
+          <SettingsUIProvider>
+            <AppContent />
+          </SettingsUIProvider>
+        </PriceSettingsProvider>
+      </SkodaVaultProvider>
+    </SkodaProxyProvider>
   </CarsProvider>
 );
 

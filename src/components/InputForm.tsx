@@ -20,8 +20,9 @@ import { useTranslation } from 'react-i18next';
 
 import { CarSelector } from '@/components';
 import { BatteryPercentageSlider, TimeWindowSelector } from '@/components/form';
+import { SkodaVehicleStatus } from '@/components/skoda';
 import { type Car } from '@/contexts';
-import { useDebouncedCallback, useIsMobile } from '@/hooks';
+import { type ChargePrefill, type FormInput, getChargePrefill, useDebouncedCallback, useIsMobile, useSkodaVehicleQuery } from '@/hooks';
 import {
   CHARGING_POWER_OPTIONS,
   DEBOUNCE_MS,
@@ -29,15 +30,6 @@ import {
   roundToNext15Minutes,
   toDateTimeLocalString,
 } from '@/utils';
-
-type FormInput = {
-  startPercent: number;
-  endPercent: number;
-  batterySize: number;
-  chargingSpeed: number;
-  earliest: string;
-  latest: string;
-};
 
 type Props = {
   selectedCar: Car | null;
@@ -109,9 +101,23 @@ export const InputForm: React.FC<Props> = ({
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
 
+  // Battery levels from the linked Škoda, if any. Values the user picks take precedence.
+  // Only the first data is used, so a refetch or a locked vault doesn't change the form under the user.
+  const { data: vehicle } = useSkodaVehicleQuery(selectedCar);
+  const [prefill, setPrefill] = useState<ChargePrefill | null>(null);
+  const latestPrefill = getChargePrefill(vehicle);
+  if (prefill === null && latestPrefill !== null) setPrefill(latestPrefill);
+  const [startOverride, setStartOverride] = useState<number | null>(null);
+  const [endOverride, setEndOverride] = useState<number | null>(null);
+  // Without a known charge limit, the default target stays above the car's current charge
+  const defaultEnd = Math.min(Math.max(80, (prefill?.startPercent ?? 0) + 1), 100);
+  const endPercent = Math.max(endOverride ?? prefill?.endPercent ?? defaultEnd, 1);
+  const proposedStart = startOverride ?? prefill?.startPercent ?? 20;
+  // A vehicle already at its limit can legitimately start at or above the target.
+  const atChargeLimit = prefill?.atChargeLimit ?? false;
+  const startPercent = atChargeLimit ? proposedStart : Math.min(proposedStart, endPercent - 1);
+
   // Initialize form state from selected car (component remounts when car changes via key prop)
-  const [startPercent, setStartPercent] = useState(20);
-  const [endPercent, setEndPercent] = useState(80);
   const [batterySize, setBatterySize] = useState(selectedCar?.batterySize ?? 60);
   const [chargingSpeed, setChargingSpeed] = useState(selectedCar?.maxPower ?? 11);
   const [earliest, setEarliest] = useState(getDefaultEarliest);
@@ -123,9 +129,8 @@ export const InputForm: React.FC<Props> = ({
     DEBOUNCE_MS,
   );
 
-  // Wrapper that calls debounced submit with current form state
-  const triggerSubmit = (overrides: Partial<FormInput> = {}) => {
-    debouncedSubmit({
+  const makeInput = (overrides: Partial<Omit<FormInput, 'noChargeNeeded'>> = {}): FormInput => {
+    const input = {
       startPercent,
       endPercent,
       batterySize,
@@ -133,32 +138,29 @@ export const InputForm: React.FC<Props> = ({
       earliest,
       latest,
       ...overrides,
-    });
+    };
+    return { ...input, noChargeNeeded: atChargeLimit && input.startPercent >= input.endPercent };
   };
+  const triggerSubmit = (overrides: Parameters<typeof makeInput>[0]) => debouncedSubmit(makeInput(overrides));
 
-  // Submit once on mount to trigger initial calculation
+  // Submit on mount to trigger the initial calculation, and again when Škoda data arrives.
+  // Drop pending edits before a new prefill takes effect or the user switches cars.
   useEffect(() => {
-    onSubmit({
-      startPercent,
-      endPercent,
-      batterySize,
-      chargingSpeed,
-      earliest,
-      latest,
-    });
+    onSubmit(makeInput());
+    return debouncedSubmit.cancel;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [prefill]);
 
   // Field update handlers that also trigger debounced submit
   const updateStartPercent = (value: number) => {
-    const clamped = Math.min(value, endPercent - 1);
-    setStartPercent(clamped);
+    const clamped = atChargeLimit ? value : Math.min(value, endPercent - 1);
+    setStartOverride(clamped);
     triggerSubmit({ startPercent: clamped });
   };
 
   const updateEndPercent = (value: number) => {
-    const clamped = Math.max(value, startPercent + 1);
-    setEndPercent(clamped);
+    const clamped = Math.max(value, atChargeLimit ? 1 : startPercent + 1);
+    setEndOverride(clamped);
     triggerSubmit({ endPercent: clamped });
   };
 
@@ -230,6 +232,18 @@ export const InputForm: React.FC<Props> = ({
       {isContentVisible && (
         <>
           <CarSelector />
+          <SkodaVehicleStatus car={selectedCar} />
+          {/* Only while the data is shown: after locking the vault, the note would have nothing to refer to */}
+          {vehicle && atChargeLimit && startPercent >= endPercent && (
+            <Text
+              size={200}
+              block
+              style={{ color: tokens.colorNeutralForeground3, marginBottom: tokens.spacingVerticalM }}
+              data-testid="skoda-at-charge-limit"
+            >
+              {t('skoda.vehicle.atChargeLimit')}
+            </Text>
+          )}
           <form
             style={{ display: "flex", flexDirection: "column", gap: tokens.spacingHorizontalL }}
             onSubmit={e => {

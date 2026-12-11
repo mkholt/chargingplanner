@@ -54,11 +54,12 @@ export const Results: React.FC<Props> = ({
   // Calculate results from raw inputs
   const { result, slots, intervalMinutes, chargingSpeed, error, warning } =
     useChargingResults(formInput, priceData);
+  const noChargeNeeded = formInput?.noChargeNeeded === true;
 
   const secondary = tokens.colorNeutralForeground2;
 
   // Show error state when price data failed to load
-  if (priceError) {
+  if (priceError && !noChargeNeeded) {
     return (
       <Card style={{
         padding: 16,
@@ -93,7 +94,7 @@ export const Results: React.FC<Props> = ({
     );
   }
 
-  if (!slots.length) {
+  if (!slots.length && !noChargeNeeded) {
     return (
       <Card>
         <Text>{t('results.noResult')}</Text>
@@ -122,7 +123,12 @@ export const Results: React.FC<Props> = ({
       minWidth: 0,
     }}>
       <ChargingPlanHeader result={result} />
-      {!result && error && error.type !== 'no_input' && (
+      {noChargeNeeded && (
+        <MessageBar intent="info" data-testid="result-no-charge-needed" style={{ marginBottom: tokens.spacingHorizontalM }}>
+          <MessageBarBody>{t('results.noChargeNeeded')}</MessageBarBody>
+        </MessageBar>
+      )}
+      {!noChargeNeeded && !result && error && error.type !== 'no_input' && (
         <MessageBar intent="warning" data-testid="result-error" style={{ marginBottom: tokens.spacingHorizontalM }}>
           <MessageBarBody>
             {getErrorMessage(error, t)}
@@ -136,14 +142,16 @@ export const Results: React.FC<Props> = ({
           </MessageBarBody>
         </MessageBar>
       )}
-      <PriceTimeline
-        slots={filteredSlots}
-        chargingStart={result?.startTime}
-        chargingEnd={result?.endTime}
-        chargingSpeed={chargingSpeed}
-        intervalMinutes={intervalMinutes}
-        dataUpdatedAt={dataUpdatedAt}
-      />
+      {slots.length > 0 && (
+        <PriceTimeline
+          slots={filteredSlots}
+          chargingStart={result?.startTime}
+          chargingEnd={result?.endTime}
+          chargingSpeed={chargingSpeed}
+          intervalMinutes={intervalMinutes}
+          dataUpdatedAt={dataUpdatedAt}
+        />
+      )}
     </Card>
   );
 };
