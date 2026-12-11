@@ -462,7 +462,7 @@ describe('getChargePrefill', () => {
       .toEqual({ startPercent: 42, endPercent: undefined, atChargeLimit: false });
   });
 
-  it('only pre-fills the target when the car is already at its charge limit', () => {
+  it('preserves both battery levels when the car is already at or above its charge limit', () => {
     const charging = (soc: number) => ({
       vin: MOCK_SKODA.VIN,
       charging: {
@@ -471,8 +471,8 @@ describe('getChargePrefill', () => {
         settings: { targetStateOfChargeInPercent: 80 },
       },
     });
-    expect(getChargePrefill(charging(80))).toEqual({ endPercent: 80, atChargeLimit: true });
-    expect(getChargePrefill(charging(85))).toEqual({ endPercent: 80, atChargeLimit: true });
+    expect(getChargePrefill(charging(80))).toEqual({ startPercent: 80, endPercent: 80, atChargeLimit: true });
+    expect(getChargePrefill(charging(85))).toEqual({ startPercent: 85, endPercent: 80, atChargeLimit: true });
   });
 
   it('treats only a full battery as at the limit when the charge limit is unknown', () => {
@@ -481,6 +481,6 @@ describe('getChargePrefill', () => {
       charging: { isVehicleInSavedLocation: true, status: { battery: { stateOfChargeInPercent: soc } } },
     });
     expect(getChargePrefill(charging(85))).toEqual({ startPercent: 85, endPercent: undefined, atChargeLimit: false });
-    expect(getChargePrefill(charging(100))).toEqual({ endPercent: 100, atChargeLimit: true });
+    expect(getChargePrefill(charging(100))).toEqual({ startPercent: 100, endPercent: 100, atChargeLimit: true });
   });
 });

@@ -20,6 +20,7 @@ export type FormInput = {
   chargingSpeed: number;
   earliest: string;
   latest: string;
+  noChargeNeeded: boolean;
 };
 
 export type CalculationError =
@@ -70,6 +71,11 @@ function calculateResults(
       chargingSpeed: input.chargingSpeed,
       error: { type: 'no_timeline', code: CALCULATION_ERROR_CODES.NO_PRICE_DATA },
     };
+  }
+
+  // Keep the price chart available without calculating a window or showing planning errors.
+  if (input.noChargeNeeded) {
+    return { ...emptyResults, slots: timeline.slots, intervalMinutes: timeline.intervalMinutes };
   }
 
   // Validate interval duration using the timeline's interval size

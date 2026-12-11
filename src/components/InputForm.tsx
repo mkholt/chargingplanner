@@ -22,7 +22,7 @@ import { CarSelector } from '@/components';
 import { BatteryPercentageSlider, TimeWindowSelector } from '@/components/form';
 import { SkodaVehicleStatus } from '@/components/skoda';
 import { type Car } from '@/contexts';
-import { type ChargePrefill, getChargePrefill, useDebouncedCallback, useIsMobile, useSkodaVehicleQuery } from '@/hooks';
+import { type ChargePrefill, type FormInput, getChargePrefill, useDebouncedCallback, useIsMobile, useSkodaVehicleQuery } from '@/hooks';
 import {
   CHARGING_POWER_OPTIONS,
   DEBOUNCE_MS,
@@ -30,15 +30,6 @@ import {
   roundToNext15Minutes,
   toDateTimeLocalString,
 } from '@/utils';
-
-type FormInput = {
-  startPercent: number;
-  endPercent: number;
-  batterySize: number;
-  chargingSpeed: number;
-  earliest: string;
-  latest: string;
-};
 
 type Props = {
   selectedCar: Car | null;
@@ -121,7 +112,10 @@ export const InputForm: React.FC<Props> = ({
   // Without a known charge limit, the default target stays above the car's current charge
   const defaultEnd = Math.min(Math.max(80, (prefill?.startPercent ?? 0) + 1), 100);
   const endPercent = Math.max(endOverride ?? prefill?.endPercent ?? defaultEnd, 1);
-  const startPercent = Math.min(startOverride ?? prefill?.startPercent ?? 20, endPercent - 1);
+  const proposedStart = startOverride ?? prefill?.startPercent ?? 20;
+  // A vehicle already at its limit can legitimately start at or above the target.
+  const atChargeLimit = prefill?.atChargeLimit ?? false;
+  const startPercent = atChargeLimit ? proposedStart : Math.min(proposedStart, endPercent - 1);
 
   // Initialize form state from selected car (component remounts when car changes via key prop)
   const [batterySize, setBatterySize] = useState(selectedCar?.batterySize ?? 60);
@@ -135,9 +129,8 @@ export const InputForm: React.FC<Props> = ({
     DEBOUNCE_MS,
   );
 
-  // Wrapper that calls debounced submit with current form state
-  const triggerSubmit = (overrides: Partial<FormInput> = {}) => {
-    debouncedSubmit({
+  const makeInput = (overrides: Partial<Omit<FormInput, 'noChargeNeeded'>> = {}): FormInput => {
+    const input = {
       startPercent,
       endPercent,
       batterySize,
@@ -145,33 +138,28 @@ export const InputForm: React.FC<Props> = ({
       earliest,
       latest,
       ...overrides,
-    });
+    };
+    return { ...input, noChargeNeeded: atChargeLimit && input.startPercent >= input.endPercent };
   };
+  const triggerSubmit = (overrides: Parameters<typeof makeInput>[0]) => debouncedSubmit(makeInput(overrides));
 
   // Submit on mount to trigger the initial calculation, and again when Škoda data arrives.
-  // This submit has the newest values, so a pending debounced one must not replace it.
+  // Drop pending edits before a new prefill takes effect or the user switches cars.
   useEffect(() => {
-    debouncedSubmit.cancel();
-    onSubmit({
-      startPercent,
-      endPercent,
-      batterySize,
-      chargingSpeed,
-      earliest,
-      latest,
-    });
+    onSubmit(makeInput());
+    return debouncedSubmit.cancel;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefill?.startPercent, prefill?.endPercent]);
+  }, [prefill]);
 
   // Field update handlers that also trigger debounced submit
   const updateStartPercent = (value: number) => {
-    const clamped = Math.min(value, endPercent - 1);
+    const clamped = atChargeLimit ? value : Math.min(value, endPercent - 1);
     setStartOverride(clamped);
     triggerSubmit({ startPercent: clamped });
   };
 
   const updateEndPercent = (value: number) => {
-    const clamped = Math.max(value, startPercent + 1);
+    const clamped = Math.max(value, atChargeLimit ? 1 : startPercent + 1);
     setEndOverride(clamped);
     triggerSubmit({ endPercent: clamped });
   };
@@ -246,7 +234,7 @@ export const InputForm: React.FC<Props> = ({
           <CarSelector />
           <SkodaVehicleStatus car={selectedCar} />
           {/* Only while the data is shown: after locking the vault, the note would have nothing to refer to */}
-          {vehicle && prefill?.atChargeLimit && (
+          {vehicle && atChargeLimit && startPercent >= endPercent && (
             <Text
               size={200}
               block

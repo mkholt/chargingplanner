@@ -546,6 +546,20 @@ describe('findOptimalChargingWindow', () => {
       expect(result!.totalCost).toBeGreaterThan(0);
     });
 
+    it('ignores zero-price placeholders without rejecting genuine zero prices', () => {
+      const [first, gap, last] = createSlots([4, 0, 0]);
+      const result = findOptimalChargingWindow({ ...baseInput, slots: [first, { ...gap, hasData: false }, last] });
+      expect(result?.startTime).toEqual(last.timestamp);
+      expect(result?.totalCost).toBe(0);
+    });
+
+    it('does not count placeholders toward coverage of a charging window', () => {
+      const slots = createSlots([4, 0, 3]);
+      slots[1].hasData = false;
+      const result = findOptimalChargingWindow({ ...baseInput, slots, endPercent: 30 }); // ~1.5 hours
+      expect(result).toBeNull();
+    });
+
     it('can end the window where the prices stop before a gap', () => {
       // Only 02:00-03:00 is cheap and 03:00-04:00 is missing, so the window must finish exactly at 03:00
       const gapSlots = createSlots([5, 9, 1, 0, 7, 7]).filter((_, i) => i !== 3);

@@ -40,6 +40,7 @@ export const en = {
     results: {
       chargingPlan: 'Charging Plan',
       noResult: 'No result to display.',
+      noChargeNeeded: 'No charging needed. The battery is already at or above the selected target.',
       start: 'Start',
       end: 'End',
       duration: 'Duration',

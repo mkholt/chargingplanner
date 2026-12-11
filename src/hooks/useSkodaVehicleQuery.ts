@@ -17,7 +17,7 @@ export const skodaQueryKeys = {
 export type ChargePrefill = {
   startPercent?: number;
   endPercent?: number;
-  /** The car is already charged to its charge limit, so there is no useful start % */
+  /** The car is already at or above its charge limit */
   atChargeLimit: boolean;
 };
 
@@ -29,7 +29,7 @@ export function getChargePrefill(vehicle: SkodaVehicle | undefined): ChargePrefi
   if (stateOfCharge === undefined && target === undefined) return null;
   // Without a known limit, only a full battery is at it
   if (stateOfCharge !== undefined && stateOfCharge >= (target ?? 100)) {
-    return { endPercent: target ?? 100, atChargeLimit: true };
+    return { startPercent: stateOfCharge, endPercent: target ?? 100, atChargeLimit: true };
   }
   return { startPercent: stateOfCharge, endPercent: target, atChargeLimit: false };
 }

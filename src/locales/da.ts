@@ -40,6 +40,7 @@ export const da = {
     results: {
       chargingPlan: 'Opladningsplan',
       noResult: 'Intet resultat at vise.',
+      noChargeNeeded: 'Opladning er ikke nødvendig. Batteriet er allerede på eller over det valgte mål.',
       start: 'Start',
       end: 'Slut',
       duration: 'Varighed',

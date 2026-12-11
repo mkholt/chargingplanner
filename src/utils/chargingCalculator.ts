@@ -188,10 +188,12 @@ function calculateCostBreakdown(
 }
 
 export function findOptimalChargingWindow(input: ChargingInput): ChargingResult | null {
-  const { startPercent, endPercent, batterySize, chargingSpeed, slots, intervalMinutes, earliestStart, latestEnd } = input;
+  const { startPercent, endPercent, batterySize, chargingSpeed, slots: allSlots, intervalMinutes, earliestStart, latestEnd } = input;
 
   // Validate inputs
   if (endPercent <= startPercent || chargingSpeed <= 0 || batterySize <= 0) return null;
+  // Missing prices are represented by placeholders in the app's timeline, not by free energy.
+  const slots = allSlots.filter(slot => slot.hasData);
   if (slots.length === 0) return null;
 
   const { windowStartMs, windowEndMs } = calculateSearchBounds(
