@@ -164,22 +164,30 @@ ProxyRequests Off
 </Location>
 ```
 
-**The app's fallback route must not catch `/api/`.** A single-page app usually sends every unknown path to `index.html`. `FallbackResource /index.html` leaves proxied paths alone, but a mod_rewrite fallback needs an exception:
+### 4.3 Place the SPA fallback in the document root's `<Directory>` block
+
+If the site already uses `FallbackResource /index.html`, it leaves requests handled by `ProxyPass` alone; don't add a second fallback. If the site uses `mod_rewrite`, update its existing SPA fallback to exclude `/api` and `/api/…`. On Debian / Ubuntu, enable the module with `sudo a2enmod rewrite` if it isn't already enabled.
+
+Keep the `<Location "/api/skoda/">` block from §4.2 directly inside the HTTPS vhost. Put the rewrite rules in a **separate `<Directory>` block** inside that same vhost, replacing `/var/www/ev/htdocs` with the actual `DocumentRoot` filesystem path. Merge into the existing block if there is one. Don't put these rules directly at vhost scope: the `!-f` test needs the mapped filesystem path, which may not be available there yet.
 
 ```apache
-RewriteEngine On
-RewriteCond %{REQUEST_URI} !^/api/
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteRule ^ /index.html [L]
+<Directory "/var/www/ev/htdocs">
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/api(?:/|$)
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ /index.html [END]
+</Directory>
 ```
+
+If the fallback already lives in the document root's `.htaccess`, update it there instead (the file must be permitted to use rewrite directives, e.g. via `AllowOverride FileInfo`). Remove any old catch-all rule that still rewrites `/api/`.
 
 Do not add CORS (`Access-Control-*`) headers for the proxy: the app and the proxy share an origin, so the browser never needs them. The default `combined` log format does not log the `Authorization` header; keep it that way.
 
 Reload Apache:
 
 ```bash
-sudo apachectl configtest
-sudo systemctl reload apache2      # or httpd
+sudo apachectl configtest && sudo systemctl reload apache2      # or httpd
 ```
 
 ## 5. Reverse proxy: nginx (alternative)
@@ -293,8 +301,8 @@ When both the header and the meta tag are present, the browser enforces both, so
 ## 9. Verify the deployment
 
 ```bash
-# Health → expect {"status":"ok"}. An HTML page means the app's fallback route catches /api/ (see §4.2–§6).
-curl -s https://ev.example.com/api/skoda/healthz
+# Health → expect HTTP 200 and {"status":"ok"}. See §11 if it fails.
+curl -si https://ev.example.com/api/skoda/healthz
 
 # Another origin → expect no Access-Control-Allow-Origin header
 curl -si -X OPTIONS https://ev.example.com/api/skoda/v1/vehicles/TMBXXXXXXXXXXXXXX \
@@ -336,9 +344,20 @@ Rebuild, copy `proxy/dist` over `/opt/skoda-proxy/dist`, then run `sudo systemct
 
 | Symptom | Likely cause |
 |---|---|
-| Apache returns `502`/`503` | The service isn't running (`systemctl status skoda-proxy`). On RHEL, SELinux may be blocking it: set `httpd_can_network_connect`. |
-| Škoda Connection missing from Settings | `/api/skoda/healthz` doesn't answer with `{"status":"ok"}`. If it returns the app's HTML page, the fallback route catches `/api/` (see §4.2–§6). |
+| Apache returns `502`/`503` for `/api/skoda/healthz` | Test the Node listener directly, then check the Apache error log (see below). |
+| Škoda Connection missing from Settings | `/api/skoda/healthz` doesn't answer with `{"status":"ok"}`. If it returns the app's `index.html` (not an Apache error page), the fallback is handling the API request; check the proxy mount and fallback in §4–§6. |
 | Browser: CSP blocks `/api/skoda` | The server's CSP header lacks `connect-src 'self'`. |
 | All users share one rate limit | `TRUSTED_PROXIES` isn't set, so every request appears to come from `127.0.0.1`. |
 | `401 key-revoked` for a car | The Škoda key expired or was deleted in MyŠkoda. Re-link the car in the app. |
 | Service fails at start with a config error | The proxy validates config at startup, and the journal shows which variable is invalid. |
+
+### Apache returns `503` for the health check
+
+The SPA rewrite skips `/api/skoda/healthz`; an Apache `503` page is not the app's `index.html`. Start by testing the backend **on the Apache host**, using the address and port in `ProxyPass` and the backend path `/healthz` (without `/api/skoda`):
+
+```bash
+curl -siS --max-time 5 http://127.0.0.1:8080/healthz
+```
+
+- **No HTTP 200 with `{"status":"ok"}`:** check `sudo systemctl status skoda-proxy --no-pager` and `sudo journalctl -u skoda-proxy -n 50 --no-pager`. Verify that the service started and its `HOST` and `PORT` match `ProxyPass`. For Docker, check `docker compose ps` and `docker compose logs --tail=50 skoda-proxy` instead, and confirm the host port is published.
+- **Loopback works, HTTPS still returns `503`:** retry the HTTPS request and read the HTTPS vhost's configured `ErrorLog` (often `/var/log/apache2/error.log` on Ubuntu). Use `sudo apachectl -S` to identify the active vhost, then check its `<Location>` target against §4.2, including the trailing slash on both the mount path and backend URL. The log can show which backend Apache tried and why it failed. On RHEL-family hosts, see the SELinux note in §4.1.
