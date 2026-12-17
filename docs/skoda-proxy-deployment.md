@@ -19,6 +19,17 @@ The app always calls the proxy at `/api/skoda` on its own origin, e.g. `https://
 
 ## 2. Install the proxy
 
+Download `skoda-proxy-<version>.zip` from the GitHub release assets. The proxy is a separate download from the frontend ZIP. On the server, extract it into `/opt/skoda-proxy` (set `VERSION` to the release version, without the leading `v`):
+
+```bash
+sudo mkdir -p /opt/skoda-proxy
+sudo unzip "skoda-proxy-$VERSION.zip" -d /opt/skoda-proxy
+```
+
+The archive includes `dist/index.js`, the self-contained proxy bundle, and a `package.json` that marks it as an ES module. The server only needs `node`, with no `npm install`.
+
+### Build from source instead
+
 Build on any machine with the repo checked out:
 
 ```bash
@@ -32,8 +43,6 @@ Copy the build to the server:
 sudo mkdir -p /opt/skoda-proxy
 sudo cp -r proxy/dist /opt/skoda-proxy/
 ```
-
-The bundle includes all its dependencies. The server only needs `node`, with no `npm install`.
 
 ## 3. Configure and run with systemd
 
