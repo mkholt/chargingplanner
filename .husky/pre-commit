@@ -6,14 +6,9 @@
 
 echo "Running pre-commit checks..."
 
-# Run unit tests (includes lint via pretest script)
+# Run lint and unit tests without inheriting a production React environment.
 echo "Running unit tests..."
-npm test
-
-# Capture the exit code
-TEST_EXIT_CODE=$?
-
-if [ $TEST_EXIT_CODE -ne 0 ]; then
+if ! NODE_ENV=test npm test; then
     echo ""
     echo "❌ Pre-commit check failed!"
     echo "Unit tests must pass before committing."
