@@ -214,9 +214,7 @@ export const en = {
       title: 'About EV Charging Planner',
       description: 'A simple tool to help EV owners find the cheapest time to charge their electric vehicle based on hourly electricity prices.',
       builtWith: 'Built with',
-      builtWithDescription: 'This entire project was built using',
-      builtWithClaude: 'Claude',
-      builtWithSuffix: ', Anthropic\'s AI assistant. Not a single line of code was written by a human.',
+      builtWithDescription: 'Built with help from <claude>Claude</claude> and <codex>OpenAI Codex</codex>.',
       dataSource: 'Data Source',
       dataSourceDescription: 'Electricity prices provided by',
       usingMockData: 'Using mock data',
@@ -241,9 +239,9 @@ export const en = {
 
     // Pull to refresh
     pullToRefresh: {
-      refreshing: 'Updating prices...',
-      release: 'Release to update prices',
-      pull: 'Pull to update prices',
+      refreshing: 'Refreshing...',
+      release: 'Release to refresh',
+      pull: 'Pull to refresh',
     },
 
     // Price timeline
@@ -409,9 +407,18 @@ export const en = {
       },
       vehicle: {
         loading: 'Loading data from your Škoda…',
-        summary: 'Škoda: {{soc}} % · {{range}} km',
-        summaryNoRange: 'Škoda: {{soc}} %',
+        summary: '{{soc}} % · {{range}} km',
+        summaryNoRange: '{{soc}} %',
         chargeLimit: 'Charge limit {{target}} %',
+        useInPlan: 'Use Škoda values in plan',
+        chargingState: {
+          connectCable: 'Connect charging cable',
+          charging: 'Charging',
+          conserving: 'Maintaining charge',
+          ready: 'Ready to charge',
+          discharging: 'Discharging',
+          interrupted: 'Charging interrupted',
+        },
         error: 'Could not load data from your Škoda',
         relink: 'Škoda access no longer works. Link the car again in settings.',
         atChargeLimit: 'Your Škoda is already charged to its charge limit.',

@@ -214,9 +214,7 @@ export const da = {
       title: 'Om EV Opladningsplanlægger',
       description: 'Et simpelt værktøj til at hjælpe elbilsejere med at finde det billigste tidspunkt at oplade deres elbil baseret på timepriser på elektricitet.',
       builtWith: 'Bygget med',
-      builtWithDescription: 'Hele dette projekt er bygget med',
-      builtWithClaude: 'Claude',
-      builtWithSuffix: ', Anthropics AI-assistent. Ikke en eneste linje kode er skrevet af et menneske.',
+      builtWithDescription: 'Bygget med hjælp fra <claude>Claude</claude> og <codex>OpenAI Codex</codex>.',
       dataSource: 'Datakilde',
       dataSourceDescription: 'Elpriser leveret af',
       usingMockData: 'Bruger testdata',
@@ -241,9 +239,9 @@ export const da = {
 
     // Pull to refresh
     pullToRefresh: {
-      refreshing: 'Opdaterer priser...',
-      release: 'Slip for at opdatere priser',
-      pull: 'Træk for at opdatere priser',
+      refreshing: 'Opdaterer...',
+      release: 'Slip for at opdatere',
+      pull: 'Træk for at opdatere',
     },
 
     // Price timeline
@@ -409,9 +407,18 @@ export const da = {
       },
       vehicle: {
         loading: 'Henter data fra din Škoda…',
-        summary: 'Škoda: {{soc}} % · {{range}} km',
-        summaryNoRange: 'Škoda: {{soc}} %',
+        summary: '{{soc}} % · {{range}} km',
+        summaryNoRange: '{{soc}} %',
         chargeLimit: 'Ladegrænse {{target}} %',
+        useInPlan: 'Brug Škoda-værdier i planen',
+        chargingState: {
+          connectCable: 'Tilslut ladekablet',
+          charging: 'Oplader',
+          conserving: 'Vedligeholder opladningen',
+          ready: 'Klar til opladning',
+          discharging: 'Aflader',
+          interrupted: 'Opladning afbrudt',
+        },
         error: 'Kunne ikke hente data fra din Škoda',
         relink: 'Škoda-adgangen virker ikke længere. Forbind bilen igen under indstillinger.',
         atChargeLimit: 'Din Škoda er allerede ladet op til sin ladegrænse.',

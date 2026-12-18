@@ -208,9 +208,11 @@ docs/
 **Data**
 - New API client `src/api/skodaApi.ts`. Responses are checked before use: an issued token must be for the requested VIN and have an expiry, and vehicle data must be for the requested VIN. Anything else is an `invalid-response` error. Its `baseUrl` is the proxy URL, `https://<app origin>/api/skoda`.
 - New hook `useSkodaVehicleQuery(car)`:
-  - Uses TanStack Query with a `staleTime` of 60 s.
-  - Is disabled when the proxy is off or the car isn't linked.
-- When the selected car is linked, the input form pre-fills start % from the current state of charge and target % from the charge limit, once per selected car. Later refreshes don't overwrite what the user typed. If the car is already at its charge limit, the form says so while the vehicle data is shown.
+  - Uses TanStack Query with a `staleTime` of 60 s and no polling interval.
+  - Pull-to-refresh on mobile or the header refresh button on larger screens requests the selected car's data alongside prices, even when the browser's data is fresh. The proxy's response cache still applies.
+  - Is disabled when the proxy is off, the car isn't linked, or its token is unavailable or expired.
+- The selected car's compact summary shows its battery level, range, charge limit, and an icon for the reported charging state. Hover or tap the state icon to see its label.
+- When the selected car is linked, the input form pre-fills start % from the current state of charge and target % from the charge limit, once per selected car. Later refreshes don't overwrite what the user typed. If the reported values differ from the plan, the **Use Škoda values in plan** icon button copies the available battery level and charge limit into the plan and recalculates it without changing the time window or vehicle settings. If the car is already at its charge limit, the form says so while the vehicle data is shown.
 
 **Sync and PWA**
 - **Sync links** (`#sync=…`) are read on load and when the hash changes in an open tab. The hash is removed from the address bar and history right away, also when it can't be imported.
