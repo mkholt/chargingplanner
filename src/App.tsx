@@ -3,12 +3,14 @@ import React, { useCallback, useState } from 'react';
 import {
   Button,
   FluentProvider,
+  Spinner,
   Title3,
   tokens,
   Tooltip,
   webDarkTheme,
 } from '@fluentui/react-components';
-import { Settings20Regular } from '@fluentui/react-icons';
+import { ArrowSync20Regular, Settings20Regular } from '@fluentui/react-icons';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { AppFooter, ErrorBoundary, InputForm, LanguageSelector, PriceAreaToggle, PullToRefresh, Results, Stack } from '@/components';
@@ -24,7 +26,7 @@ import {
   usePriceSettings,
   useSettingsUI,
 } from '@/contexts';
-import { type FormInput, useIsMobile, usePricesQuery } from '@/hooks';
+import { type FormInput, skodaQueryKeys, useIsMobile, usePricesQuery } from '@/hooks';
 
 const AppContent: React.FC = () => {
   const { t } = useTranslation();
@@ -39,9 +41,27 @@ const AppContent: React.FC = () => {
   const { resolved: priceSettings } = usePriceSettings();
 
   // Fetch price data using TanStack Query
-  const { data: priceResult, isError, error, refresh, dataUpdatedAt } = usePricesQuery();
+  const { data: priceResult, isError, error, refresh: refreshPrices, dataUpdatedAt } = usePricesQuery();
+  const queryClient = useQueryClient();
   const priceData = priceResult?.data;
   const priceError = isError ? error : null;
+
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const refresh = async () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    try {
+      await Promise.all([
+        refreshPrices(),
+        selectedCarId && queryClient.refetchQueries(
+          { queryKey: skodaQueryKeys.forCar(selectedCarId), type: 'active' },
+          { cancelRefetch: false },
+        ),
+      ]);
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   // Track form input
   const [formInput, setFormInput] = useState<FormInput | null>(null);
@@ -74,6 +94,18 @@ const AppContent: React.FC = () => {
           {t('appTitle')}
         </Title3>
         <LanguageSelector />
+        {!isMobile && (
+          <Tooltip content={t('common.refresh')} relationship="label">
+            <Button
+              appearance="subtle"
+              icon={isRefreshing ? <Spinner size="tiny" /> : <ArrowSync20Regular />}
+              onClick={refresh}
+              disabledFocusable={isRefreshing}
+              aria-busy={isRefreshing}
+              data-testid="header-refresh-button"
+            />
+          </Tooltip>
+        )}
         <Tooltip content={t('common.settings')} relationship="label">
           <Button
             appearance="subtle"
