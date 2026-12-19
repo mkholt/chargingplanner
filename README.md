@@ -24,6 +24,10 @@ A React application that helps users find the cheapest time window to charge the
 - **Vitest** for unit testing
 - **Playwright** for E2E testing
 
+## Install on Linux
+
+The combined GitHub release serves the web app and Škoda proxy on a single port. The separately downloadable installer fetches the latest stable release and manages the systemd service while preserving your settings and token keys. See the [Linux installation and upgrade guide](docs/linux-deployment.md).
+
 ## Development
 
 ```bash

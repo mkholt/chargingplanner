@@ -1,6 +1,10 @@
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
 import { serve } from '@hono/node-server';
 
 import { createApp } from '@proxy/app';
+import { createCombinedApp } from '@proxy/combinedApp';
 import { ConfigError, loadConfig, type ProxyConfig } from '@proxy/config';
 import { createLogger } from '@proxy/logger';
 
@@ -19,7 +23,9 @@ try {
 }
 
 const logger = createLogger(config.logLevel);
-const app = createApp({ config, logger });
+const proxy = createApp({ config, logger });
+const combined = process.argv.includes('--with-frontend');
+const app = combined ? createCombinedApp(proxy, fileURLToPath(new URL('../web/', import.meta.url))) : proxy;
 
 const server = serve(
   {
@@ -28,7 +34,17 @@ const server = serve(
     port: config.port,
     serverOptions: { requestTimeout: REQUEST_TIMEOUT_MS },
   },
-  (info) => logger.info({ address: info.address, port: info.port }, 'skoda-proxy listening')
+  (info) => {
+    logger.info({ address: info.address, port: info.port }, combined ? 'chargingplanner listening' : 'skoda-proxy listening');
+    if (combined && process.env.NOTIFY_SOCKET) {
+      // The installer waits for Type=notify startup, including configuration and a successful bind.
+      execFile('/usr/bin/systemd-notify', ['--ready'], (error) => {
+        if (!error) return;
+        logger.error({ err: error }, 'could not notify systemd of readiness');
+        server.close(() => process.exit(1));
+      });
+    }
+  }
 );
 
 const shutdown = (signal: NodeJS.Signals) => {

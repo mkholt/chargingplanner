@@ -57,3 +57,10 @@ jobs:
           name: dist
           path: dist
           retention-days: 14
+
+      - name: Test combined Linux release
+        run: |
+          bash -n scripts/install-linux.sh
+          npm run proxy:build --ignore-scripts
+          scripts/package-linux.sh
+          scripts/test-linux-package.sh

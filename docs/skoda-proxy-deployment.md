@@ -1,6 +1,6 @@
 # Škoda Proxy — Deployment Guide (Linux)
 
-How to run the Škoda proxy on a Linux host. The design is described in [skoda-proxy-spec.md](skoda-proxy-spec.md).
+How to run the Škoda proxy separately from the frontend on a Linux host. For a single systemd service that runs both, use the [combined Linux installation guide](linux-deployment.md). The design is described in [skoda-proxy-spec.md](skoda-proxy-spec.md).
 
 **Docker is not required.** The primary setup is Node.js + systemd behind the web server that serves the app. Apache, nginx and Caddy are all covered below. Docker is an optional alternative.
 
