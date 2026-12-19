@@ -51,6 +51,12 @@ jobs:
       - name: Build Škoda proxy
         run: npm run proxy:build --ignore-scripts
 
+      - name: Package combined Linux release
+        run: |
+          bash -n scripts/install-linux.sh
+          scripts/package-linux.sh
+          scripts/test-linux-package.sh
+
       - name: Package dist
         run: zip -r "chargecalculator-$VERSION.zip" dist
 
@@ -77,7 +83,10 @@ jobs:
             --generate-notes \
             "${prerelease[@]}" \
             "chargecalculator-$VERSION.zip" \
-            "skoda-proxy-$VERSION.zip"
+            "skoda-proxy-$VERSION.zip" \
+            chargecalculator-linux.tar.gz \
+            chargecalculator-linux.tar.gz.sha256 \
+            scripts/install-linux.sh
 
       - name: Push version bump to main
         run: |
