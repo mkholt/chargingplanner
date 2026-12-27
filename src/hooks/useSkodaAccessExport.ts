@@ -14,7 +14,13 @@ async function sealAll(cars: Car[], getToken: (car: Car) => string | null, expor
 }
 
 /** Result of sealing the access with an export code: the sealed access, or why it failed */
-type Sealed = { exportCode: string; access: SkodaAccessExport | null; error: unknown };
+type Sealed = {
+  cars: Car[];
+  getToken: (car: Car) => string | null;
+  exportCode: string;
+  access: SkodaAccessExport | null;
+  error: unknown;
+};
 
 /**
  * Optional Škoda access for sync export. Including it creates a new one-time export code,
@@ -43,13 +49,13 @@ export function useSkodaAccessExport(cars: Car[]) {
     const exportCode = codeRef.current;
     let cancelled = false;
     void sealAll(cars, getToken, exportCode).then(
-      access => !cancelled && setSealed({ exportCode, access, error: null }),
-      (error: unknown) => !cancelled && setSealed({ exportCode, access: null, error }),
+      access => !cancelled && setSealed({ cars, getToken, exportCode, access, error: null }),
+      (error: unknown) => !cancelled && setSealed({ cars, getToken, exportCode, access: null, error }),
     );
     return () => { cancelled = true; };
   }, [active, cars, getToken]);
 
-  const current = active ? sealed : null;
+  const current = active && sealed?.cars === cars && sealed.getToken === getToken ? sealed : null;
   const access = current?.access ?? null;
 
   return {

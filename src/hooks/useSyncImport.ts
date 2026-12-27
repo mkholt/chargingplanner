@@ -46,6 +46,7 @@ export function useSyncImport() {
 
     setPendingAccess(pending);
     setImportResult(result);
+    return pending.length > 0;
   }, [addCar, applySettings, cars]);
 
   /** Throws WrongExportCodeError, or VaultLockedError if this device's vault is locked */

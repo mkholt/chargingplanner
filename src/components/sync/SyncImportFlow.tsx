@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 import { useSyncImport } from '@/hooks';
 import type { SyncData } from '@/utils';
@@ -10,12 +10,15 @@ import { SkodaAccessImportDialog } from './SkodaAccessImportDialog';
 type Props = {
   /** Parsed sync data to import; null while there is nothing to import */
   data: SyncData | null;
+  /** Already entered to decrypt a hosted share. Reuse it for the selected sealed tokens. */
+  exportCode?: string;
   /** The preview was confirmed or dismissed */
   onDone: () => void;
 };
 
 /** Import preview, Škoda access and result dialogs for one import */
-export const SyncImportFlow: React.FC<Props> = ({ data, onDone }) => {
+export const SyncImportFlow: React.FC<Props> = ({ data, exportCode, onDone }) => {
+  const [verifiedCode, setVerifiedCode] = useState<string>();
   const {
     existingCarNames,
     confirmImport,
@@ -28,7 +31,8 @@ export const SyncImportFlow: React.FC<Props> = ({ data, onDone }) => {
 
   const handleConfirm = (selectedCarIndices: number[], importSettings: boolean) => {
     if (!data) return;
-    confirmImport(data, selectedCarIndices, importSettings);
+    const hasPendingAccess = confirmImport(data, selectedCarIndices, importSettings);
+    setVerifiedCode(hasPendingAccess ? exportCode : undefined);
     onDone();
   };
 
@@ -42,11 +46,20 @@ export const SyncImportFlow: React.FC<Props> = ({ data, onDone }) => {
         existingCarNames={existingCarNames}
       />
 
-      <SkodaAccessImportDialog
-        open={pendingAccessCount > 0}
-        onSubmit={completeAccess}
-        onSkip={skipAccess}
-      />
+      {pendingAccessCount > 0 && (
+        <SkodaAccessImportDialog
+          open
+          verifiedCode={verifiedCode}
+          onSubmit={async code => {
+            await completeAccess(code);
+            setVerifiedCode(undefined);
+          }}
+          onSkip={() => {
+            skipAccess();
+            setVerifiedCode(undefined);
+          }}
+        />
+      )}
 
       <CarImportResultDialog
         open={importResult !== null && pendingAccessCount === 0}

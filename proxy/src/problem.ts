@@ -14,6 +14,7 @@ export type ProblemType =
   | 'payload-too-large'
   | 'rate-limited'
   | 'upstream-unavailable'
+  | 'share-unavailable'
   | 'not-found'
   | 'internal-error';
 

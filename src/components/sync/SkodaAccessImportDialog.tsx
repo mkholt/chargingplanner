@@ -22,15 +22,16 @@ import { WrongExportCodeError } from '@/utils';
 
 type Props = {
   open: boolean;
+  verifiedCode?: string;
   onSubmit: (exportCode: string) => Promise<void>;
   onSkip: () => void;
 };
 
 /**
- * Asks for the export code needed to store imported Škoda access.
+ * Stores imported Škoda access with the code already verified by a hosted share or entered here.
  * With password protection on, this device's vault is unlocked first.
  */
-export const SkodaAccessImportDialog: React.FC<Props> = ({ open, onSubmit, onSkip }) => {
+export const SkodaAccessImportDialog: React.FC<Props> = ({ open, verifiedCode, onSubmit, onSkip }) => {
   const { t } = useTranslation();
   const { run, pending, error, reset } = useAsyncAction();
 
@@ -50,7 +51,13 @@ export const SkodaAccessImportDialog: React.FC<Props> = ({ open, onSubmit, onSki
       {/* Named here too, as the unlock form that replaces the body while locked has no title */}
       <DialogSurface aria-label={t('skoda.sync.importTitle')} data-testid="skoda-access-import-dialog">
         <SkodaVaultGate prompt={t('skoda.sync.unlockToImportPrompt')} onCancel={skip}>
-          <ExportCodeForm pending={pending} error={error} onSubmit={handleSubmit} onSkip={skip} />
+          <ExportCodeForm
+            verifiedCode={verifiedCode}
+            pending={pending}
+            error={error}
+            onSubmit={handleSubmit}
+            onSkip={skip}
+          />
         </SkodaVaultGate>
       </DialogSurface>
     </Dialog>
@@ -59,13 +66,14 @@ export const SkodaAccessImportDialog: React.FC<Props> = ({ open, onSubmit, onSki
 
 type FormProps = {
   pending: boolean;
+  verifiedCode?: string;
   error: unknown;
   onSubmit: (exportCode: string) => Promise<void>;
   onSkip: () => void;
 };
 
-/** Holds the export code below the vault gate, so locking the vault drops it */
-const ExportCodeForm: React.FC<FormProps> = ({ pending, error, onSubmit, onSkip }) => {
+/** Any newly typed code is kept below the vault gate, so locking the vault drops it. */
+const ExportCodeForm: React.FC<FormProps> = ({ pending, error, onSubmit, onSkip, verifiedCode }) => {
   const { t } = useTranslation();
   const [exportCode, setExportCode] = useState('');
 
@@ -76,29 +84,31 @@ const ExportCodeForm: React.FC<FormProps> = ({ pending, error, onSubmit, onSkip 
     <form
       onSubmit={e => {
         e.preventDefault();
-        void onSubmit(exportCode);
+        void onSubmit(verifiedCode ?? exportCode);
       }}
     >
       <DialogBody>
         <DialogTitle>{t('skoda.sync.importTitle')}</DialogTitle>
         <DialogContent>
           <Stack gap={tokens.spacingHorizontalM}>
-            <Text>{t('skoda.sync.importDescription')}</Text>
-            <Field
-              label={t('skoda.sync.exportCode')}
-              validationMessage={codeError ?? undefined}
-              validationState={codeError ? 'error' : 'none'}
-            >
-              <Input
-                autoComplete="off"
-                spellCheck={false}
-                value={exportCode}
-                onChange={(_e, d) => setExportCode(d.value)}
-                style={{ fontFamily: 'monospace' }}
-                data-testid="skoda-import-export-code-input"
-              />
-            </Field>
-            <ErrorText message={codeError ? null : message} testId="skoda-import-error" />
+            <Text>{t(verifiedCode ? 'sync.storeSharedSkodaAccess' : 'skoda.sync.importDescription')}</Text>
+            {!verifiedCode && (
+              <Field
+                label={t('skoda.sync.exportCode')}
+                validationMessage={codeError ?? undefined}
+                validationState={codeError ? 'error' : 'none'}
+              >
+                <Input
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={exportCode}
+                  onChange={(_e, d) => setExportCode(d.value)}
+                  style={{ fontFamily: 'monospace' }}
+                  data-testid="skoda-import-export-code-input"
+                />
+              </Field>
+            )}
+            <ErrorText message={!verifiedCode && codeError ? null : message} testId="skoda-import-error" />
           </Stack>
         </DialogContent>
         <DialogActions>
@@ -108,7 +118,7 @@ const ExportCodeForm: React.FC<FormProps> = ({ pending, error, onSubmit, onSkip 
           <Button
             type="submit"
             appearance="primary"
-            disabled={pending || !exportCode.trim()}
+            disabled={pending || !(verifiedCode ?? exportCode).trim()}
             data-testid="skoda-import-submit-button"
           >
             {t('skoda.sync.importButton')}

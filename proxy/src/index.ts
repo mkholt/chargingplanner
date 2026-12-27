@@ -26,7 +26,7 @@ const logger = createLogger(config.logLevel);
 const proxy = createApp({ config, logger });
 const combined = process.argv.includes('--with-frontend');
 const app = combined
-  ? createCombinedApp(proxy, fileURLToPath(new URL('../web/', import.meta.url)))
+  ? createCombinedApp(proxy, fileURLToPath(new URL('../web/', import.meta.url)), config.trustedProxies)
   : proxy;
 
 const server = serve(

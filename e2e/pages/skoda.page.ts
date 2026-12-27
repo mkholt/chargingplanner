@@ -119,9 +119,6 @@ export class SkodaPage {
 
   /** Read the sync code in Settings → Sync → Export */
   async getSyncCode(): Promise<string> {
-    const codeTab = this.page.getByTestId('export-code-tab');
-    // On mobile the code is behind a tab
-    if (await codeTab.isVisible()) await codeTab.click();
     const output = this.page.getByTestId('sync-code-output');
     await expect(output).not.toHaveValue('');
     return output.inputValue();

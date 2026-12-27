@@ -14,10 +14,10 @@ import {
 } from '@fluentui/react-icons';
 import { useTranslation } from 'react-i18next';
 
-import { parseAnyFormat, type SyncData } from '@/utils';
-
+import { HostedShareCodeDialog } from './HostedShareCodeDialog';
 import { QRCodeScanner } from './QRCodeScanner';
 import { SyncImportFlow } from './SyncImportFlow';
+import { useSyncInput } from './useSyncInput';
 
 type ImportTab = 'scan' | 'paste';
 
@@ -26,31 +26,10 @@ export const ImportSection: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<ImportTab>('paste');
   const [pasteValue, setPasteValue] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [previewData, setPreviewData] = useState<SyncData | null>(null);
-
-  const handleParse = async (input: string) => {
-    setError(null);
-
-    const parsed = await parseAnyFormat(input);
-    if (!parsed || (parsed.cars.length === 0 && !parsed.settings)) {
-      setError(t('sync.parseError'));
-      return;
-    }
-
-    setPreviewData(parsed);
-  };
-
-  const handleScan = (data: string) => {
-    void handleParse(data);
-  };
-
-  const handlePasteSubmit = () => {
-    void handleParse(pasteValue);
-  };
+  const { accept, reset, preview, lockedShare, error, pending, open } = useSyncInput();
 
   const handleImportDone = () => {
-    setPreviewData(null);
+    reset();
     setPasteValue('');
   };
 
@@ -77,8 +56,8 @@ export const ImportSection: React.FC = () => {
           />
           <Button
             appearance="primary"
-            onClick={handlePasteSubmit}
-            disabled={!pasteValue.trim()}
+            onClick={() => accept(pasteValue)}
+            disabled={!pasteValue.trim() || pending}
             data-testid="sync-import-button"
           >
             {t('sync.importButton')}
@@ -87,10 +66,10 @@ export const ImportSection: React.FC = () => {
       )}
 
       {activeTab === 'scan' && (
-        <QRCodeScanner onScan={handleScan} />
+        <QRCodeScanner onScan={accept} />
       )}
 
-      {error && (
+      {error && !lockedShare && (
         <div
           style={{
             padding: tokens.spacingHorizontalM,
@@ -99,11 +78,20 @@ export const ImportSection: React.FC = () => {
             color: tokens.colorPaletteRedForeground1,
           }}
         >
-          <Text size={200}>{error}</Text>
+          <Text size={200}>{t(`sync.${error}`)}</Text>
         </div>
       )}
 
-      <SyncImportFlow data={previewData} onDone={handleImportDone} />
+      {lockedShare && (
+        <HostedShareCodeDialog
+          key={lockedShare.id}
+          error={error ? t(`sync.${error}`) : null}
+          pending={pending}
+          onSubmit={code => void open(lockedShare, code)}
+          onClose={reset}
+        />
+      )}
+      <SyncImportFlow data={preview?.data ?? null} exportCode={preview?.exportCode} onDone={handleImportDone} />
     </div>
   );
 };

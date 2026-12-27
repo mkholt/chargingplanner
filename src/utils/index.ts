@@ -3,8 +3,8 @@ export type { ChargingResult } from './chargingCalculator';
 export {
   decodeSyncData,
   encodeSyncData,
-  generateShareableUrl,
-  generateSyncCode,
+  formatShareableUrl,
+  formatSyncCode,
   mergeCars,
   parseAnyFormat,
   parseShareableUrl,
@@ -62,3 +62,6 @@ export {
   WrongPasswordError,
 } from './skodaVaultCrypto';
 export { getSkodaLinkStatus, SKODA_EXPIRY_WARNING_DAYS, type SkodaLinkStatus } from './skodaLinkStatus';
+
+export { createHostedShare, parseHostedShare, openHostedShare, WrongShareCodeError } from './hostedShare';
+export type { HostedShare, HostedShareReference } from './hostedShare';
