@@ -185,6 +185,8 @@ export const en = {
       selectCar: 'Select car',
       carDetails: '{{name}} · {{batterySize}} kWh · {{maxPower}} kW',
       carName: 'Car name',
+      defaultTargetPercent: 'Default target charge (%)',
+      invalidTargetPercent: 'Enter a whole percentage from 1 to 100.',
       editCar: 'Edit car',
       deleteCar: 'Delete car',
       saveCar: 'Save car',

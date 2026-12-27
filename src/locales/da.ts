@@ -185,6 +185,8 @@ export const da = {
       selectCar: 'Vælg bil',
       carDetails: '{{name}} · {{batterySize}} kWh · {{maxPower}} kW',
       carName: 'Bilnavn',
+      defaultTargetPercent: 'Standardmål for opladning (%)',
+      invalidTargetPercent: 'Indtast et helt tal fra 1 til 100.',
       editCar: 'Rediger bil',
       deleteCar: 'Slet bil',
       saveCar: 'Gem bil',

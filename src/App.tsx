@@ -33,6 +33,7 @@ const AppContent: React.FC = () => {
   const isMobile = useIsMobile();
   // Settings UI state from context
   const { isOpen: settingsOpen, toggleSettings } = useSettingsUI();
+  const mobileSettingsOpen = isMobile && settingsOpen;
 
   // Get car selection from context
   const { selectedCarId, selectedCar } = useCars();
@@ -70,11 +71,12 @@ const AppContent: React.FC = () => {
     setFormInput(input);
   }, []);
 
+  // Keep the planner mounted while showing the separate mobile settings screen.
   const mainContent = (
     <div
       style={{
         minHeight: '100vh',
-        display: 'flex',
+        display: mobileSettingsOpen ? 'none' : 'flex',
         flexDirection: 'column',
         width: '100vw',
       }}
@@ -137,7 +139,7 @@ const AppContent: React.FC = () => {
         </div>
         <div style={{ flex: isMobile ? '1 1 auto' : '2 1 400px', maxWidth: '100%', minWidth: 0 }}>
           {settingsOpen ? (
-            <SettingsPane />
+            !isMobile && <SettingsPane />
           ) : (
             <>
               {/* Show price area toggle only when no supplier is selected */}
@@ -163,9 +165,10 @@ const AppContent: React.FC = () => {
   return (
     <FluentProvider theme={webDarkTheme}>
       <ErrorBoundary>
-        <PullToRefresh onRefresh={refresh} disabled={!isMobile}>
+        <PullToRefresh onRefresh={refresh} disabled={!isMobile || mobileSettingsOpen}>
           {mainContent}
         </PullToRefresh>
+        {mobileSettingsOpen && <SettingsPane />}
         <SyncLinkHandler />
       </ErrorBoundary>
     </FluentProvider>

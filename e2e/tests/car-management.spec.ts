@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures/test-fixtures';
+import { test, expect, LS_KEYS } from '../fixtures/test-fixtures';
 import { seedCars, seedSelectedCar, createTestCar, TEST_CARS, clearAllStorage } from '../fixtures/localStorage';
 
 test.describe('Car Management', () => {
@@ -52,6 +52,77 @@ test.describe('Car Management', () => {
     const carNames = await settingsPanePage.getCarCardNames();
     expect(carNames).toContain('Tesla Model 3 LR');
     expect(carNames).not.toContain('Tesla Model 3');
+  });
+
+  test('saves a separate default target for each car', async ({ appPage, inputFormPage, settingsPanePage, page }) => {
+    const cars = [
+      createTestCar('car-1', TEST_CARS.TESLA_MODEL_3),
+      createTestCar('car-2', TEST_CARS.VW_ID4),
+    ];
+    await page.addInitScript(({ key, cars }) => {
+      if (localStorage.getItem(key) === null) {
+        localStorage.setItem(key, JSON.stringify({ cars, selectedId: 'car-1' }));
+      }
+    }, { key: LS_KEYS.CARS, cars });
+    await page.goto('/');
+    await expect(inputFormPage.endPercentInput).toHaveValue('80');
+
+    await appPage.openSettings();
+    await page.getByTestId('car-card-tesla-model-3').getByTestId('edit-car-button').click();
+    const defaultTarget = page.getByTestId('car-default-target-input');
+    const save = page.getByTestId('save-car-button');
+    await expect(defaultTarget).toHaveValue('80');
+    await defaultTarget.fill('101');
+    await expect(save).toBeDisabled();
+    await defaultTarget.fill('90');
+    await save.click();
+    await settingsPanePage.close();
+    await expect(inputFormPage.endPercentInput).toHaveValue('90');
+
+    await page.reload();
+    await expect(inputFormPage.endPercentInput).toHaveValue('90');
+    await appPage.selectCar('VW ID.4');
+    await expect(inputFormPage.endPercentInput).toHaveValue('80');
+    await appPage.selectCar('Tesla Model 3');
+    await expect(inputFormPage.endPercentInput).toHaveValue('90');
+  });
+
+  test('mobile settings fill the screen without losing planner edits', async ({ appPage, inputFormPage, settingsPanePage, page, isMobile }) => {
+    test.skip(!isMobile, 'Mobile layout only');
+    await page.goto('/');
+    await inputFormPage.setEndPercent(90);
+    await appPage.openSettings();
+
+    await expect(appPage.title).toBeHidden();
+    await expect(inputFormPage.endPercentInput).toBeHidden();
+    const bounds = await settingsPanePage.pane.boundingBox();
+    expect(bounds).toMatchObject({ x: 0, y: 0, width: page.viewportSize()!.width });
+    expect(bounds!.height).toBeGreaterThanOrEqual(page.viewportSize()!.height);
+
+    await settingsPanePage.close();
+    await expect(inputFormPage.endPercentInput).toBeVisible();
+    await expect(inputFormPage.endPercentInput).toHaveValue('90');
+  });
+
+  test('mobile settings show tab labels when they fit', async ({ appPage, settingsPanePage, page, isMobile }) => {
+    test.skip(!isMobile, 'Mobile layout only');
+    await page.setViewportSize({ width: 384, height: 720 });
+    await page.goto('/');
+    await appPage.openSettings();
+
+    for (const label of ['Cars', 'Electricity', 'Sync', 'App']) {
+      await expect(page.getByRole('tab', { name: label, exact: true })).toContainText(label);
+    }
+
+    await page.setViewportSize({ width: 320, height: 720 });
+    await expect(settingsPanePage.carsTab).toContainText('Cars');
+    await expect(settingsPanePage.electricityTab).toHaveText('');
+    await page.getByRole('tab', { name: 'Electricity', exact: true }).click();
+    await expect(settingsPanePage.electricityTab).toContainText('Electricity');
+    await expect(settingsPanePage.carsTab).toHaveText('');
+
+    await page.setViewportSize({ width: 384, height: 720 });
+    await expect(settingsPanePage.carsTab).toContainText('Cars');
   });
 
   test('can delete a car with confirmation dialog', async ({ appPage, settingsPanePage, page }) => {
