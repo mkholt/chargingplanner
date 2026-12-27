@@ -15,7 +15,7 @@ import { useCars } from '@/contexts';
 import { type SkodaLookup, useAsyncAction, useSkodaLink } from '@/hooks';
 
 import { CarForm } from './CarForm';
-import { type CarFormState, DEFAULT_CAR_FORM, isCarFormValid } from './carFormState';
+import { type CarFormState, DEFAULT_CAR_FORM, isCarFormValid, toCarProfile } from './carFormState';
 
 const cardStyle: React.CSSProperties = {
   background: tokens.colorNeutralBackground3,
@@ -64,7 +64,7 @@ const AddSkodaCarSteps: React.FC<Props> = ({ onDone }) => {
   const handleSave = () => {
     if (pending || !lookup || !isCarFormValid(formState)) return;
     void run(async () => {
-      const car = await addLinkedCar({ ...formState, name: formState.name.trim() }, lookup);
+      const car = await addLinkedCar(toCarProfile(formState), lookup);
       setSelectedCarId(car.id);
       onDone();
     });

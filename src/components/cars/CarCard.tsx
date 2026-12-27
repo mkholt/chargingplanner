@@ -7,9 +7,10 @@ import { useTranslation } from 'react-i18next';
 import { SkodaLinkSection, SkodaLinkStatusText } from '@/components/skoda';
 import { SelectableCard } from '@/components/ui';
 import { type Car, useCars } from '@/contexts';
+import { DEFAULT_TARGET_PERCENT } from '@/utils/constants';
 
 import { CarForm } from './CarForm';
-import { type CarFormState, isCarFormValid } from './carFormState';
+import { type CarFormState, isCarFormValid, toCarProfile } from './carFormState';
 
 /** Slugify a car name for use in data-testid */
 function slugify(name: string): string {
@@ -41,16 +42,13 @@ export const CarCard: React.FC<Props> = ({
       name: car.name,
       batterySize: car.batterySize,
       maxPower: car.maxPower,
+      defaultTargetPercent: String(car.defaultTargetPercent ?? DEFAULT_TARGET_PERCENT),
     });
   };
 
   const handleSave = () => {
     if (!formState || !isCarFormValid(formState)) return;
-    updateCar(car.id, {
-      name: formState.name.trim(),
-      batterySize: formState.batterySize,
-      maxPower: formState.maxPower,
-    });
+    updateCar(car.id, toCarProfile(formState));
     setFormState(null);
   };
 

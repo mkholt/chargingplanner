@@ -43,6 +43,7 @@ async function syncDataWithAccess(): Promise<SyncData> {
       name: 'Enyaq',
       batterySize: 77,
       maxPower: 11,
+      defaultTargetPercent: 90,
       skoda: {
         vin: MOCK_SKODA.VIN,
         expiresAt: '2027-01-22T12:00:00.000Z',
@@ -92,6 +93,7 @@ describe('useSyncImport with Škoda access', () => {
     await importCar(result);
 
     const car = result.current.cars[0];
+    expect(car.defaultTargetPercent).toBe(90);
     expect(car.skoda).toEqual({ vin: MOCK_SKODA.VIN, expiresAt: '2027-01-22T12:00:00.000Z', proxyUrl: SKODA_PROXY_URL });
     expect(result.current.syncImport.pendingAccessCount).toBe(1);
 
