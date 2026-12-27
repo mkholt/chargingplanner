@@ -2,14 +2,17 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 
-import { SKODA_PROXY_URL } from '@/api';
+import { VEHICLE_PROXY_URL } from '@/api';
+import { VEHICLE_CAPABILITIES_URL } from '@/api/config';
 import {
   type Car,
   CarsProvider,
-  SkodaProxyProvider,
+  VehicleProxyProvider,
   SkodaVaultProvider,
   useCars,
   useSkodaVault,
+  useSkodaProxy,
+  useVehicleProxy,
 } from '@/contexts';
 import { getChargePrefill, useSkodaLink, useSkodaVehicleQuery } from '@/hooks';
 import { MOCK_SKODA } from '@/test/mocks';
@@ -35,7 +38,7 @@ async function actError(action: () => Promise<unknown>): Promise<unknown> {
 function countProxyRequests() {
   const counter = { count: 0 };
   const listener = ({ request }: { request: Request }) => {
-    if (request.url.startsWith(SKODA_PROXY_URL) && request.url !== `${SKODA_PROXY_URL}/healthz`) counter.count++;
+    if (request.url.startsWith(VEHICLE_PROXY_URL) && request.url !== VEHICLE_CAPABILITIES_URL) counter.count++;
   };
   server.events.on('request:start', listener);
   return { counter, stop: () => server.events.removeListener('request:start', listener) };
@@ -47,7 +50,6 @@ describe('Škoda linking and the password vault', () => {
   beforeEach(() => {
     store = {
       [LS_KEYS.CARS]: JSON.stringify({ cars: [CAR], selectedId: CAR.id }),
-      [LS_KEYS.SKODA_PROXY]: JSON.stringify({ enabled: true }),
     };
     stubLocalStorage(store);
   });
@@ -62,15 +64,15 @@ describe('Škoda linking and the password vault', () => {
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <QueryClientProvider client={queryClient}>
         <CarsProvider>
-          <SkodaProxyProvider>
+          <VehicleProxyProvider>
             <SkodaVaultProvider>{children}</SkodaVaultProvider>
-          </SkodaProxyProvider>
+          </VehicleProxyProvider>
         </CarsProvider>
       </QueryClientProvider>
     );
     return renderHook(() => {
       const carsContext = useCars();
-      return { car: carsContext.cars[0], carsContext, vault: useSkodaVault(), skodaLink: useSkodaLink() };
+      return { car: carsContext.cars[0], carsContext, vault: useSkodaVault(), baseUrl: useSkodaProxy().baseUrl, skodaLink: useSkodaLink() };
     }, { wrapper });
   }
 
@@ -78,10 +80,12 @@ describe('Škoda linking and the password vault', () => {
   const storedText = () => Object.values(store).join('\n');
 
   async function linkCar(result: ReturnType<typeof renderSkoda>['result']) {
+    await waitFor(() => expect(result.current.baseUrl).toBe(VEHICLE_PROXY_URL));
     await act(() => result.current.skodaLink.link(result.current.car, MOCK_SKODA.VIN, MOCK_SKODA.API_KEY));
   }
 
   async function lookUp(result: ReturnType<typeof renderSkoda>['result']) {
+    await waitFor(() => expect(result.current.baseUrl).toBe(VEHICLE_PROXY_URL));
     let lookup: Awaited<ReturnType<typeof result.current.skodaLink.lookUp>> | undefined;
     await act(async () => {
       lookup = await result.current.skodaLink.lookUp(MOCK_SKODA.VIN, MOCK_SKODA.API_KEY);
@@ -106,6 +110,7 @@ describe('Škoda linking and the password vault', () => {
     it('keeps the car unlinked when the key is rejected', async () => {
       const { result } = renderSkoda();
 
+      await waitFor(() => expect(result.current.baseUrl).toBe(VEHICLE_PROXY_URL));
       const error = await actError(() =>
         result.current.skodaLink.link(result.current.car, MOCK_SKODA.VIN, MOCK_SKODA.INVALID_API_KEY)
       );
@@ -114,12 +119,12 @@ describe('Škoda linking and the password vault', () => {
       expect(result.current.car.skoda).toBeUndefined();
     });
 
-    it('ignores a token issued by another proxy', async () => {
+    it.each(['https://other-proxy.example', `${window.location.origin}/api/skoda`])('ignores a token issued for %s', async (proxyUrl) => {
       const { result } = renderSkoda();
       await linkCar(result);
 
       act(() => result.current.carsContext.updateCar(CAR.id, {
-        skoda: { ...result.current.car.skoda!, proxyUrl: 'https://other-proxy.example' },
+        skoda: { ...result.current.car.skoda!, proxyUrl },
       }));
 
       expect(result.current.vault.getToken(result.current.car)).toBeNull();
@@ -137,7 +142,7 @@ describe('Škoda linking and the password vault', () => {
       });
 
       const car = result.current.carsContext.cars.find(c => c.id === added?.id);
-      expect(car?.skoda).toMatchObject({ vin: MOCK_SKODA.VIN, proxyUrl: SKODA_PROXY_URL });
+      expect(car?.skoda).toMatchObject({ vin: MOCK_SKODA.VIN, proxyUrl: VEHICLE_PROXY_URL });
       expect(result.current.vault.getToken(car ?? null)).toBe(lookup.issued.token);
     });
 
@@ -178,7 +183,7 @@ describe('Škoda linking and the password vault', () => {
       expect(result.current.car.skoda).toEqual({
         vin: MOCK_SKODA.VIN,
         expiresAt: expect.any(String),
-        proxyUrl: SKODA_PROXY_URL,
+        proxyUrl: VEHICLE_PROXY_URL,
       });
       expect(result.current.vault.getToken(result.current.car)).toBe(token);
       expect(storedText()).not.toContain(token);
@@ -328,7 +333,7 @@ describe('Škoda linking and the password vault', () => {
         const { result } = rendered;
         const set = (carId: string, token: string) => result.current.vault.storeLinks([{
           carId,
-          link: { vin: MOCK_SKODA.VIN, expiresAt: '2099-01-01T00:00:00.000Z', proxyUrl: SKODA_PROXY_URL },
+          link: { vin: MOCK_SKODA.VIN, expiresAt: '2099-01-01T00:00:00.000Z', proxyUrl: VEHICLE_PROXY_URL },
           token,
         }]);
         /** The vault as stored */
@@ -397,7 +402,7 @@ describe('useSkodaVehicleQuery', () => {
     skoda: {
       vin: MOCK_SKODA.VIN,
       expiresAt: '2099-01-01T00:00:00.000Z',
-      proxyUrl: SKODA_PROXY_URL,
+      proxyUrl: VEHICLE_PROXY_URL,
       token: `mock-token.${MOCK_SKODA.VIN}`,
     },
   };
@@ -416,17 +421,16 @@ describe('useSkodaVehicleQuery', () => {
     const wrapper = ({ children }: { children: React.ReactNode }) => (
       <QueryClientProvider client={queryClient}>
         <CarsProvider>
-          <SkodaProxyProvider>
+          <VehicleProxyProvider>
             <SkodaVaultProvider>{children}</SkodaVaultProvider>
-          </SkodaProxyProvider>
+          </VehicleProxyProvider>
         </CarsProvider>
       </QueryClientProvider>
     );
-    return renderHook(() => useSkodaVehicleQuery(useCars().cars[0]), { wrapper });
+    return renderHook(() => ({ ...useSkodaVehicleQuery(useCars().cars[0]), checking: useVehicleProxy().checking }), { wrapper });
   }
 
   it('loads the vehicle and pre-fills start and target from it', async () => {
-    store[LS_KEYS.SKODA_PROXY] = JSON.stringify({ enabled: true });
     const { result } = renderQuery();
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -438,12 +442,12 @@ describe('useSkodaVehicleQuery', () => {
     });
   });
 
-  it('makes no requests while the proxy is turned off', async () => {
-    store[LS_KEYS.SKODA_PROXY] = JSON.stringify({ enabled: false });
+  it('makes no requests when the proxy is not deployed', async () => {
+    store[MOCK_SKODA.ABSENT_STORAGE_KEY] = 'true';
     const requests = countProxyRequests();
 
     const { result } = renderQuery();
-    await new Promise(resolve => setTimeout(resolve, 50));
+    await waitFor(() => expect(result.current.checking).toBe(false));
     requests.stop();
 
     expect(result.current.fetchStatus).toBe('idle');

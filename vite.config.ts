@@ -5,6 +5,8 @@ import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import tsconfigPaths from 'vite-tsconfig-paths';
 
+import { VEHICLE_API_PATH } from './shared/vehicleRoutes';
+
 /**
  * Content-Security-Policy for production builds (docs/skoda-proxy-spec.md §7).
  * It limits where scripts load from and where data can be sent, which makes stealing
@@ -19,7 +21,7 @@ function buildCsp(env: Record<string, string>): string {
     // Fluent UI (Griffel) inserts <style> elements at runtime
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
-    // The Škoda proxy is served from the app's own origin (/api/skoda), so 'self' covers it
+    // The Škoda proxy is served from the app's own origin (/api/vehicle), so 'self' covers it
     `connect-src 'self' ${priceApiOrigin}`,
     "object-src 'none'",
     "base-uri 'self'",
@@ -46,11 +48,11 @@ const appVersion: string = JSON.parse(readFileSync(new URL('./package.json', imp
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
   server: {
-    // Like the production web server: /api/skoda goes to the proxy (npm run proxy:dev) without the prefix
+    // Forward the vehicle API to npm run proxy:dev.
     proxy: {
-      '/api/skoda': {
+      [VEHICLE_API_PATH]: {
         target: 'http://localhost:8080',
-        rewrite: path => path.replace(/^\/api\/skoda/, ''),
+        rewrite: path => path.slice(VEHICLE_API_PATH.length),
       },
     },
   },
@@ -94,7 +96,7 @@ export default defineConfig(({ mode }) => ({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
-        // The Škoda proxy lives under /api/skoda: never answer it with the cached app page
+        // The Škoda proxy lives under /api/vehicle: never answer it with the cached app page
         navigateFallbackDenylist: [/^\/api\//],
         // Only price data is cached. Škoda proxy responses are never cached: they are per-user and
         // short-lived, and the proxy marks them `Cache-Control: no-store`.

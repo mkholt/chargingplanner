@@ -331,18 +331,16 @@ export const en = {
       cameraError: 'Camera error: {{error}}',
       failedToStart: 'Failed to start camera',
     },
+    vehicleConnections: {
+      title: 'Vehicle Connections',
+      description: 'This deployment provides vehicle access automatically. Link your vehicle in the Cars tab.',
+      testConnection: 'Test connection',
+      connectionOk: 'Connected to the vehicle proxy',
+      connectionFailed: 'Could not reach the vehicle proxy',
+    },
     // Škoda proxy integration
     skoda: {
       unexpectedError: 'Something went wrong. Try again.',
-      settings: {
-        title: 'Škoda Connection',
-        description: "Read your Škoda's battery level and charge limit through your own Škoda proxy, and use them as the charging start and target.",
-        enable: 'Use Škoda proxy',
-        proxy: 'Proxy',
-        testConnection: 'Test connection',
-        connectionOk: 'Connected to the proxy',
-        connectionFailed: 'Could not reach the proxy',
-      },
       vault: {
         title: 'Password Protection',
         description: 'Protect the Škoda access stored in this browser with a password.',

@@ -5,9 +5,9 @@ import {
   createLinkedTestCar,
   createTestCar,
   seedCars,
-  seedSkodaProxy,
   setSkodaProxyAbsent,
-  SKODA_PROXY_URL,
+  VEHICLE_CAPABILITIES_URL,
+  VEHICLE_PROXY_URL,
   TEST_CARS,
 } from '../fixtures/localStorage';
 import { AppPage } from '../pages/app.page';
@@ -19,26 +19,23 @@ const t = translations.en.skoda;
 const VAULT_PASSWORD = 'correct horse battery';
 
 test.describe('Škoda connection', () => {
-  test('can enable the proxy and test the connection', async ({ appPage, settingsPanePage, skodaPage, page }) => {
+  test('detects the proxy automatically and can test the connection', async ({ appPage, settingsPanePage, skodaPage, page }) => {
     await clearAllStorage(page);
     await page.goto('/');
     await appPage.waitForAppReady();
     await appPage.openSettings();
     await settingsPanePage.switchToAppTab();
 
-    await skodaPage.enableProxy();
-    // The proxy is served from the app's own origin
-    await expect(skodaPage.proxyUrl).toHaveText(SKODA_PROXY_URL);
+    await expect(skodaPage.settings).toBeVisible();
     await skodaPage.testConnection();
 
     await expect(skodaPage.connectionResult).toHaveAttribute('data-result', 'ok');
-    await expect(skodaPage.connectionResult).toHaveText(t.settings.connectionOk);
+    await expect(skodaPage.connectionResult).toHaveText(translations.en.vehicleConnections.connectionOk);
   });
 
   test('linking a car pre-fills the battery levels from the car', async ({ appPage, settingsPanePage, inputFormPage, skodaPage, page }) => {
     await clearAllStorage(page);
     await seedCars(page, [createTestCar('car-1', TEST_CARS.VW_ID4)], 'car-1');
-    await seedSkodaProxy(page);
     await page.goto('/');
     await appPage.waitForAppReady();
     await appPage.openSettings();
@@ -60,7 +57,6 @@ test.describe('Škoda connection', () => {
 
   test('adds a car from its VIN and API key', async ({ appPage, settingsPanePage, inputFormPage, skodaPage, page }) => {
     await clearAllStorage(page);
-    await seedSkodaProxy(page);
     await page.goto('/');
     await appPage.waitForAppReady();
     await appPage.openSettings();
@@ -83,7 +79,6 @@ test.describe('Škoda connection', () => {
   test('shows an error when the Škoda key is rejected', async ({ appPage, settingsPanePage, skodaPage, page }) => {
     await clearAllStorage(page);
     await seedCars(page, [createTestCar('car-1', TEST_CARS.VW_ID4)], 'car-1');
-    await seedSkodaProxy(page);
     await page.goto('/');
     await appPage.waitForAppReady();
     await appPage.openSettings();
@@ -100,7 +95,6 @@ test.describe('Škoda connection', () => {
     car.skoda!.token = `mock-revoked-token.${MOCK_SKODA.VIN}`;
     await clearAllStorage(page);
     await seedCars(page, [car], 'car-1');
-    await seedSkodaProxy(page);
     await page.goto('/');
     await appPage.waitForAppReady();
     await inputFormPage.ensureExpanded();
@@ -111,10 +105,10 @@ test.describe('Škoda connection', () => {
   test('hides the Škoda connection when no proxy is deployed', async ({ appPage, settingsPanePage, skodaPage, page }) => {
     await clearAllStorage(page);
     await setSkodaProxyAbsent(page);
-    const healthChecked = page.waitForResponse(`${SKODA_PROXY_URL}/healthz`);
+    const discoveryChecked = page.waitForResponse(VEHICLE_CAPABILITIES_URL);
     await page.goto('/');
     await appPage.waitForAppReady();
-    await healthChecked;
+    await discoveryChecked;
     await appPage.openSettings();
     await settingsPanePage.switchToAppTab();
 
@@ -122,15 +116,15 @@ test.describe('Škoda connection', () => {
     await expect(skodaPage.settings).not.toBeVisible();
   });
 
-  test('makes no Škoda requests and shows no Škoda UI when the proxy is off', async ({ appPage, settingsPanePage, inputFormPage, skodaPage, page }) => {
+  test('makes no Škoda requests and shows no Škoda UI when no proxy is deployed', async ({ appPage, settingsPanePage, inputFormPage, skodaPage, page }) => {
     await clearAllStorage(page);
     await seedCars(page, [createLinkedTestCar('car-1', TEST_CARS.VW_ID4)], 'car-1');
-    await seedSkodaProxy(page, false);
+    await setSkodaProxyAbsent(page);
 
     const proxyRequests: string[] = [];
     page.on('request', request => {
       // The availability check carries no user data; nothing else may reach the proxy
-      if (request.url().startsWith(SKODA_PROXY_URL) && request.url() !== `${SKODA_PROXY_URL}/healthz`) {
+      if (request.url().startsWith(VEHICLE_PROXY_URL) && request.url() !== VEHICLE_CAPABILITIES_URL) {
         proxyRequests.push(request.url());
       }
     });
@@ -158,7 +152,6 @@ test.describe('Škoda access in sync', () => {
   ): Promise<void> {
     await clearAllStorage(page);
     await seedCars(page, [createLinkedTestCar('car-1', TEST_CARS.VW_ID4)], 'car-1');
-    await seedSkodaProxy(page);
     await page.goto('/');
     await appPage.waitForAppReady();
     await appPage.openSettings();
@@ -170,7 +163,6 @@ test.describe('Škoda access in sync', () => {
 
     // Import on a "new device"
     await clearAllStorage(page);
-    await seedSkodaProxy(page);
     await page.goto('/');
     await appPage.waitForAppReady();
     await appPage.openSettings();
@@ -197,7 +189,6 @@ test.describe('Škoda password protection', () => {
   test('locks the access behind a password', async ({ appPage, settingsPanePage, inputFormPage, skodaPage, page }) => {
     await clearAllStorage(page);
     await seedCars(page, [createLinkedTestCar('car-1', TEST_CARS.VW_ID4)], 'car-1');
-    await seedSkodaProxy(page);
     await page.goto('/');
     await appPage.waitForAppReady();
     await appPage.openSettings();
@@ -238,7 +229,6 @@ test.describe('Škoda password protection', () => {
 
   test('asks to unlock before adding a car, then not again', async ({ appPage, settingsPanePage, skodaPage, page }) => {
     await clearAllStorage(page);
-    await seedSkodaProxy(page);
     await page.goto('/');
     await appPage.waitForAppReady();
     await appPage.openSettings();

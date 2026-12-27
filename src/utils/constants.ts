@@ -49,7 +49,6 @@ export const LS_KEYS = {
   DEFAULT_EARLIEST: 'ev-default-earliest',
   DEFAULT_LATEST: 'ev-default-latest',
   QUERY_CACHE: 'ev-price-query-cache',
-  SKODA_PROXY: 'ev-skoda-proxy',
   SKODA_VAULT: 'ev-skoda-vault',
 } as const;
 

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 
-import { SKODA_PROXY_URL } from '@/api';
+import { VEHICLE_PROXY_URL } from '@/api';
 import { API_BASE } from '@/api/config';
 import App from '@/App';
 import type { Car } from '@/contexts';
@@ -37,12 +37,12 @@ function seedLinkedCar(enabled = true) {
       vin: MOCK_SKODA.VIN,
       token: 'mock-token',
       expiresAt: new Date(Date.now() + MS_PER_DAY).toISOString(),
-      proxyUrl: SKODA_PROXY_URL,
+      proxyUrl: VEHICLE_PROXY_URL,
     },
   };
   stubLocalStorage({
     [LS_KEYS.CARS]: JSON.stringify({ cars: [car], selectedId: car.id }),
-    [LS_KEYS.SKODA_PROXY]: JSON.stringify({ enabled }),
+    ...(enabled ? {} : { [MOCK_SKODA.ABSENT_STORAGE_KEY]: 'true' }),
   });
 }
 
@@ -55,7 +55,7 @@ function pullToRefresh() {
 
 it('shows no plan above the Škoda charge limit and allows a higher manual target', async () => {
   seedLinkedCar();
-  server.use(http.get(`${SKODA_PROXY_URL}/v1/vehicles/${MOCK_SKODA.VIN}`, () => HttpResponse.json({
+  server.use(http.get(`${VEHICLE_PROXY_URL}/v1/vehicles/${MOCK_SKODA.VIN}`, () => HttpResponse.json({
     vehicle: {
       vin: MOCK_SKODA.VIN,
       charging: {
@@ -87,7 +87,7 @@ it.each([
   { method: 'pull-to-refresh', isMobile: true, enabled: false },
   { method: 'header button', isMobile: false, enabled: true },
   { method: 'header button', isMobile: false, enabled: false },
-])('$method refreshes prices and only requests the selected car if Škoda is enabled ($enabled)', async ({ isMobile, enabled }) => {
+])('$method refreshes prices and only requests the selected car if the proxy is deployed ($enabled)', async ({ isMobile, enabled }) => {
   vi.stubGlobal('matchMedia', () => ({ matches: isMobile, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   seedLinkedCar(enabled);
   let priceRequests = 0;
@@ -97,7 +97,7 @@ it.each([
       priceRequests++;
       return HttpResponse.json(getMockApiResponse('DK1'));
     }),
-    http.get(`${SKODA_PROXY_URL}/v1/vehicles/:vin`, () => {
+    http.get(`${VEHICLE_PROXY_URL}/v1/vehicles/:vin`, () => {
       vehicleRequests++;
       const first = vehicleRequests === 1;
       return HttpResponse.json({
@@ -161,7 +161,7 @@ it.each([
 
 it('keeps the planned target if Škoda only supplies the battery level', async () => {
   seedLinkedCar();
-  server.use(http.get(`${SKODA_PROXY_URL}/v1/vehicles/${MOCK_SKODA.VIN}`, () => HttpResponse.json({
+  server.use(http.get(`${VEHICLE_PROXY_URL}/v1/vehicles/${MOCK_SKODA.VIN}`, () => HttpResponse.json({
     vehicle: {
       vin: MOCK_SKODA.VIN,
       charging: { status: { battery: { stateOfChargeInPercent: 55 } } },

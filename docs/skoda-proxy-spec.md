@@ -184,13 +184,10 @@ docs/
 
 ## 7. Frontend changes
 
-**Global settings (`SkodaSection`)**
-- New settings section, `src/components/settings/SkodaSection.tsx`, added to the barrel and `SettingsPane`.
-- The proxy is always at `/api/skoda` on the app's own origin (`SKODA_PROXY_PATH`). Nothing is configured at build time, and users can't change it, so a link or a sync code can't point the app at another server. In dev, Vite forwards `/api/skoda` to the proxy on `localhost:8080`.
-- On every load `SkodaProxyContext` checks `/api/skoda/healthz`. The Škoda UI is only shown when it answers `{"status":"ok"}`; without a proxy the web server's fallback route answers with the app page instead. Once the user has turned the connection on, the UI stays available even if the check fails (e.g. offline). The answer is kept in the persisted query cache until the next check.
-- Toggle: *Use Škoda proxy*. Off by default. The proxy URL is shown read-only when it's on.
-- *Test connection* button, which calls `/healthz`.
-- The toggle is persisted in `SkodaProxyContext` via `useLocalStorage(LS_KEYS.SKODA_PROXY, { enabled: false })`.
+**Global connection discovery (`VehicleProxyContext`)**
+- A deployed proxy reports its enabled providers at `/api/vehicle/capabilities`. A static host's HTML fallback is not treated as a proxy.
+- Discovery and Škoda requests use the same-origin `/api/vehicle` prefix. No build-time URL, browser URL field, or enable toggle is needed. In dev, Vite forwards that prefix to `localhost:8080`.
+- **Settings → App → Vehicle Connections** provides a shared connection test and the existing Škoda password vault. Owners still link individual cars in **Settings → Cars**.
 
 **Per car (`CarsContext`, car editor)**
 - New optional fields: `skoda: { vin, expiresAt, proxyUrl, token? }`. `proxyUrl` is the proxy that issued the token. A token from another proxy is never sent to the configured one; the car shows as needing a new link.
@@ -206,7 +203,7 @@ docs/
 - *Unlink* removes `skoda` from the car. The status text should tell users to also delete the key in the MyŠkoda app to fully revoke access.
 
 **Data**
-- New API client `src/api/skodaApi.ts`. Responses are checked before use: an issued token must be for the requested VIN and have an expiry, and vehicle data must be for the requested VIN. Anything else is an `invalid-response` error. Its `baseUrl` is the proxy URL, `https://<app origin>/api/skoda`.
+- New API client `src/api/skodaApi.ts`. Responses are checked before use: an issued token must be for the requested VIN and have an expiry, and vehicle data must be for the requested VIN. Anything else is an `invalid-response` error. Its `baseUrl` is the proxy URL, `https://<app origin>/api/vehicle`.
 - New hook `useSkodaVehicleQuery(car)`:
   - Uses TanStack Query with a `staleTime` of 60 s and no polling interval.
   - Pull-to-refresh on mobile or the header refresh button on larger screens requests the selected car's data alongside prices, even when the browser's data is fresh. The proxy's response cache still applies.
@@ -285,13 +282,13 @@ The step-by-step guide and config samples are in [skoda-proxy-deployment.md](sko
 |---|---|---|
 | Runtime | Node 24 LTS + systemd unit with sandboxing directives | Docker (optional) |
 | Reverse proxy / TLS | The app's web server: Apache (`mod_proxy_http`) | nginx, Caddy |
-| Mounting | `/api/skoda/` on the app's own site, with the prefix stripped before the proxy | None. The app only looks for the proxy there. |
+| Mounting | `/api/vehicle/` on the app's own site, with the prefix stripped before the proxy | None. The app only looks for the proxy there. |
 
 **Rules for every reverse proxy:**
 - Forward-proxy mode must be off. In Apache this means `ProxyRequests Off`.
 - Forward the `Authorization` header unchanged.
 - The app's fallback route (`index.html` for unknown paths) must not catch `/api/`.
-- Don't add CORS headers for `/api/skoda/`.
+- Don't add CORS headers for `/api/vehicle/`.
 - Set `X-Forwarded-For` and set `TRUSTED_PROXIES` to match.
 
 ## 9. Testing
@@ -309,7 +306,7 @@ The step-by-step guide and config samples are in [skoda-proxy-deployment.md](sko
 
 **Frontend**
 - MSW handlers for `/v1/tokens` and `/v1/vehicles/{vin}`.
-- Unit tests for `SkodaProxyContext`, `skodaApi` and the link/unlink flow.
+- Unit tests for `VehicleProxyContext`, `skodaApi` and the link/unlink flow.
 - Vault:
   - Encrypt and decrypt round-trip.
   - A wrong password is rejected.

@@ -8,11 +8,13 @@ import type { createApp } from '@proxy/app';
 import type { AppEnv } from '@proxy/env';
 import { problem } from '@proxy/problem';
 
+import { VEHICLE_API_PATH } from '../../shared/vehicleRoutes';
+
 export const createCombinedApp = (proxy: ReturnType<typeof createApp>, webRoot: string) => {
   accessSync(join(webRoot, 'index.html'), constants.R_OK);
 
   const app = new Hono<AppEnv>();
-  app.route('/api/skoda', proxy);
+  app.route(VEHICLE_API_PATH, proxy);
 
   // Reserve the API namespace even when a route or method is not recognized.
   app.all('/api', (c) => problem(c, 404, 'not-found', 'Not found', { 'Cache-Control': 'no-store' }));

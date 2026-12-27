@@ -47,9 +47,11 @@ Price data is fetched from [stromligning.dk](https://stromligning.dk).
 npm run codegen:api  # Regenerate API types from swagger
 ```
 
-## Škoda proxy (optional)
+## Vehicle proxy (optional)
 
-The MyŠkoda Public API doesn't allow browser calls (no CORS), so `proxy/` contains a small self-hosted, read-only proxy. It hands out encrypted tokens, each locked to one VIN, and forwards only the vehicle reads the app needs.
+The app automatically enables vehicle connections when it detects a proxy on its own origin. There is no proxy URL to enter. Run the combined Linux release or self-host the proxy separately behind the app’s reverse proxy. Without a proxy, the planner still works with manually configured cars.
+
+The proxy currently supports read-only Škoda access. It hands out encrypted tokens, each locked to one VIN, and forwards only the vehicle reads the app needs.
 
 ```bash
 npm run proxy:dev     # Run the proxy locally with reload

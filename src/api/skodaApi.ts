@@ -120,17 +120,3 @@ export async function fetchSkodaVehicle(baseUrl: string, token: string, vin: str
   }
   return body.vehicle;
 }
-
-/**
- * Check that the proxy answers (GET /healthz). False for anything else, such as the app's own page served by the
- * web server's fallback route when no proxy is deployed.
- */
-export async function checkSkodaProxyHealth(baseUrl: string): Promise<boolean> {
-  try {
-    const response = await request(`${baseUrl}/healthz`, {});
-    const body = (await response.json()) as { status?: unknown };
-    return body.status === 'ok';
-  } catch {
-    return false;
-  }
-}

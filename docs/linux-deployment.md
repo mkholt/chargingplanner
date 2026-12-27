@@ -1,6 +1,6 @@
 # Install Charging Planner on Linux
 
-The combined release runs the web app and the Škoda API proxy in one Node.js process. It serves the app at `/` and the API at `/api/skoda/` on the same origin. The server does not need npm, Docker, or a separate frontend deployment.
+The combined release runs the web app and the Škoda API proxy in one Node.js process. It serves the app at `/` and the API at `/api/vehicle/` on the same origin. The app automatically discovers vehicle access at `/api/vehicle/capabilities`. Users only need to link their cars in **Settings → Cars**. The server does not need npm, Docker, or a separate frontend deployment.
 
 ## Install or update
 
@@ -23,11 +23,11 @@ To update, download and review the current installer and run it again. It does n
 
 ```bash
 systemctl status chargingplanner.service
-curl -fsS http://127.0.0.1:8080/api/skoda/healthz
+curl -fsS http://127.0.0.1:8080/api/vehicle/capabilities
 sudo journalctl -u chargingplanner.service -n 50 --no-pager
 ```
 
-The health endpoint should return `{"status":"ok"}`. The service listens on `127.0.0.1:8080` by default; edit `/etc/chargingplanner/env` and restart the service to change its settings. For a public deployment, use an HTTPS reverse proxy, for example:
+The capabilities endpoint should return `{"providers":["skoda"]}`. The service listens on `127.0.0.1:8080` by default; edit `/etc/chargingplanner/env` and restart the service to change its settings. For a public deployment, use an HTTPS reverse proxy, for example:
 
 ```caddyfile
 ev.example.com {
@@ -35,10 +35,10 @@ ev.example.com {
 }
 ```
 
-Forward **all** paths unchanged, including `/api/skoda/`. The combined server routes that prefix itself. If a trusted local reverse proxy sets `X-Forwarded-For`, enable `TRUSTED_PROXIES=loopback` in the env file so API rate limits use the real client IP. The installer does not configure your reverse proxy, DNS, or TLS certificates.
+Forward **all** paths unchanged, including `/api/vehicle/`. The combined server routes that prefix itself. If a trusted local reverse proxy sets `X-Forwarded-For`, enable `TRUSTED_PROXIES=loopback` in the env file so API rate limits use the real client IP. The installer does not configure your reverse proxy, DNS, or TLS certificates.
 
 ### Moving from the separate Škoda proxy
 
-If you want to keep existing vehicle links, preserve the public origin, the previous `TOKEN_ISSUER` (default `skoda-proxy`), and the token secrets. Before running the installer for the first time, create `/etc/chargingplanner/` and copy the existing secrets to `/etc/chargingplanner/token-secrets` with root ownership and mode `0600`. Also copy any proxy settings you still need to `/etc/chargingplanner/env`; remove any `TOKEN_SECRETS_FILE` setting if you want to use the new unit's systemd credential. Stop and disable `skoda-proxy.service` if it uses the same port. Update the HTTPS reverse proxy to forward the whole site, with no API prefix rewrite.
+If upgrading from a deployment that used `/api/skoda`, re-link any cars under **Settings → Cars**. Their profiles remain; only the saved Škoda credentials are tied to the previous proxy URL. If the proxy URL is unchanged, preserve the previous `TOKEN_ISSUER` (default `skoda-proxy`) and token secrets to keep those credentials working. Before running the installer for the first time, create `/etc/chargingplanner/` and copy the existing secrets to `/etc/chargingplanner/token-secrets` with root ownership and mode `0600`. Also copy any proxy settings you still need to `/etc/chargingplanner/env`; remove any `TOKEN_SECRETS_FILE` setting if you want to use the new unit's systemd credential. Stop and disable `skoda-proxy.service` if it uses the same port. Update the HTTPS reverse proxy to forward the whole site, with no API prefix rewrite.
 
 The original frontend and proxy ZIPs are still available for [split deployments](skoda-proxy-deployment.md).

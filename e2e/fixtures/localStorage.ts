@@ -3,10 +3,12 @@ import { type Car, type PriceSettings } from './test-fixtures';
 import { LS_KEYS } from '../../src/utils/constants';
 import type { PriceScenario } from '../../src/test/mocks/mockPrices';
 import { MOCK_SKODA } from '../../src/test/mocks/mockSkoda';
+import { VEHICLE_CAPABILITIES_PATH } from '../../shared/vehicleRoutes';
 import { E2E_BASE_URL } from '../playwright.config';
 
-/** The app's Škoda proxy URL during E2E tests */
-export const SKODA_PROXY_URL = `${E2E_BASE_URL}${MOCK_SKODA.PROXY_PATH}`;
+/** The app's vehicle proxy URLs during E2E tests. */
+export const VEHICLE_PROXY_URL = `${E2E_BASE_URL}${MOCK_SKODA.PROXY_PATH}`;
+export const VEHICLE_CAPABILITIES_URL = `${E2E_BASE_URL}${VEHICLE_CAPABILITIES_PATH}`;
 
 /**
  * Ensures the page is on the app's origin before manipulating localStorage.
@@ -185,14 +187,7 @@ export async function seedDefaultLatest(page: Page, value: string): Promise<void
 }
 
 /**
- * Turns the Škoda connection on or off. The proxy URL is set at build time (see playwright.config.ts).
- */
-export async function seedSkodaProxy(page: Page, enabled = true): Promise<void> {
-  await setLocalStorageItem(page, LS_KEYS.SKODA_PROXY, { enabled });
-}
-
-/**
- * Make the mock answer like a web server without a Škoda proxy: /api/skoda/healthz returns the app page.
+ * Make the discovery endpoint return the app page as on a static-only deployment.
  * Must be called before the app loads.
  */
 export async function setSkodaProxyAbsent(page: Page): Promise<void> {
@@ -205,5 +200,5 @@ export async function setSkodaProxyAbsent(page: Page): Promise<void> {
  */
 export function createLinkedTestCar(id: string, car: Omit<Car, 'id' | 'skoda'>): Car {
   const expiresAt = new Date(Date.now() + MOCK_SKODA.TOKEN_DAYS * 24 * 60 * 60 * 1000).toISOString();
-  return { id, ...car, skoda: { vin: MOCK_SKODA.VIN, expiresAt, proxyUrl: SKODA_PROXY_URL, token: `mock-token.${MOCK_SKODA.VIN}` } };
+  return { id, ...car, skoda: { vin: MOCK_SKODA.VIN, expiresAt, proxyUrl: VEHICLE_PROXY_URL, token: `mock-token.${MOCK_SKODA.VIN}` } };
 }

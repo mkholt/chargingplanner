@@ -20,7 +20,7 @@ import {
   CarsProvider,
   PriceSettingsProvider,
   SettingsUIProvider,
-  SkodaProxyProvider,
+  VehicleProxyProvider,
   SkodaVaultProvider,
   useCars,
   usePriceSettings,
@@ -175,7 +175,7 @@ const AppContent: React.FC = () => {
 // Wrap with all providers
 const App: React.FC = () => (
   <CarsProvider>
-    <SkodaProxyProvider>
+    <VehicleProxyProvider>
       <SkodaVaultProvider>
         <PriceSettingsProvider>
           <SettingsUIProvider>
@@ -183,7 +183,7 @@ const App: React.FC = () => (
           </SettingsUIProvider>
         </PriceSettingsProvider>
       </SkodaVaultProvider>
-    </SkodaProxyProvider>
+    </VehicleProxyProvider>
   </CarsProvider>
 );
 

@@ -8,6 +8,7 @@ COPY package.json package-lock.json ./
 COPY proxy/package.json proxy/
 RUN npm ci --workspace proxy --include-workspace-root=false --ignore-scripts
 COPY src/types/skoda.d.ts src/types/
+COPY shared/vehicleRoutes.ts shared/
 COPY proxy/ proxy/
 RUN npm run build --workspace proxy
 

@@ -41,15 +41,22 @@ describe('combined deployment', () => {
     expect(await sw.text()).toBe('');
   });
 
-  it('mounts the proxy under /api/skoda without changing its cache policy', async () => {
-    const response = await app.request('/api/skoda/healthz');
+  it('advertises the configured providers on the app origin', async () => {
+    const response = await app.request('/api/vehicle/capabilities');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.json()).toEqual({ providers: ['skoda'] });
+  });
+
+  it('mounts the proxy under /api/vehicle without changing its cache policy', async () => {
+    const response = await app.request('/api/vehicle/healthz');
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(await response.json()).toEqual({ status: 'ok' });
   });
 
   it('dispatches API POSTs to the mounted proxy', async () => {
-    const response = await app.request('/api/skoda/v1/tokens', {
+    const response = await app.request('/api/vehicle/v1/tokens', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: '{}',
@@ -58,7 +65,13 @@ describe('combined deployment', () => {
     expect(response.headers.get('cache-control')).toBe('no-store');
   });
 
-  it.each(['/api', '/api/skoda/missing', '/api/other'])('never serves SPA HTML on %s', async (path) => {
+  it('requires a token for vehicle reads under the shared prefix', async () => {
+    const response = await app.request('/api/vehicle/v1/vehicles/TMBJJ7NE8L0123456');
+    expect(response.status).toBe(401);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it.each(['/api', '/api/vehicle/missing', '/api/other', '/api/skoda/healthz', '/api/vehicle-proxy/capabilities'])('never serves SPA HTML on %s', async (path) => {
     const response = await app.request(path);
     expect(response.status).toBe(404);
     expect(response.headers.get('content-type')).toBe('application/problem+json');

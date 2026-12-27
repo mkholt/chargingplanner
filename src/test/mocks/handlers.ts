@@ -1,6 +1,6 @@
 import { http, HttpResponse, delay } from 'msw';
 
-import { API_BASE } from '@/api/config';
+import { API_BASE, VEHICLE_CAPABILITIES_URL } from '@/api/config';
 import type { PriceArea } from '@/contexts';
 
 import { getMockApiResponse, getMockApiResponseWithScenario, type PriceScenario } from './mockPrices';
@@ -108,15 +108,14 @@ export const handlers = [
     return HttpResponse.json([]);
   }),
 
-  // Škoda proxy, on the app's own origin
-  http.get(`*${MOCK_SKODA.PROXY_PATH}/healthz`, async () => {
-    await delay(MOCK_DELAY);
+  http.get(VEHICLE_CAPABILITIES_URL, () => {
     if (typeof window !== 'undefined' && window.localStorage?.getItem(MOCK_SKODA.ABSENT_STORAGE_KEY)) {
       return HttpResponse.html('<!doctype html><html></html>');
     }
-    return HttpResponse.json({ status: 'ok' });
+    return HttpResponse.json({ providers: ['skoda'] });
   }),
 
+  // Škoda proxy, on the app's own origin
   http.post(`*${MOCK_SKODA.PROXY_PATH}/v1/tokens`, async ({ request }) => {
     await delay(MOCK_DELAY);
     const body = (await request.json().catch(() => ({}))) as { apiKey?: unknown; vin?: unknown };

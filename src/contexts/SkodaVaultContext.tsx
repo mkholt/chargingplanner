@@ -14,7 +14,7 @@ import {
 } from '@/utils';
 
 import { type Car, type SkodaLink, useCars } from './CarsContext';
-import { useSkodaProxy } from './SkodaProxyContext';
+import { useSkodaProxy } from './VehicleProxyContext';
 
 // ============ Types ============
 
