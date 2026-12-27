@@ -3,9 +3,8 @@ import { fileURLToPath } from 'node:url';
 
 import { defineConfig, devices } from '@playwright/test';
 
-// Reporter output folders are resolved against the current working directory,
-// while testDir/outputDir are resolved against this config file. Pin both to
-// the repository root so artifacts land in the same place from any cwd.
+// The HTML reporter and test runner resolve their output paths independently.
+// Use absolute paths so both outputs match the CI artifact upload paths.
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export default defineConfig({

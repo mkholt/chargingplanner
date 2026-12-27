@@ -36,20 +36,21 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: E2E tests
+        id: e2e
         run: npm run test:e2e
 
       - name: Upload Playwright report
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && (steps.e2e.outcome == 'success' || steps.e2e.outcome == 'failure') }}
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: playwright-report
           retention-days: 7
-          if-no-files-found: ignore
+          if-no-files-found: warn
 
-      # Traces, screenshots and videos for failed tests
+      # Traces and screenshots for failed tests
       - name: Upload Playwright artifacts
-        if: ${{ failure() }}
+        if: ${{ failure() && steps.e2e.outcome == 'failure' }}
         uses: actions/upload-artifact@v7
         with:
           name: playwright-test-results
