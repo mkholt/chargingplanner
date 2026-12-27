@@ -23,6 +23,7 @@ export {
 export {
   getChargePrefill,
   skodaQueryKeys,
+  toChargePrefill,
   useSkodaVehicleQuery,
   type ChargePrefill,
 } from './useSkodaVehicleQuery';
@@ -30,3 +31,4 @@ export { useSkodaAccessExport, type SkodaAccessExportState } from './useSkodaAcc
 export { useSkodaLink, useSkodaLinkStatus, type SkodaLookup } from './useSkodaLink';
 export { useSyncImport } from './useSyncImport';
 export { useSyncExport } from './useSyncExport';
+export { useVolvoDisconnect, useVolvoEnabled, useVolvoSession, useVolvoVehicle, useVolvoVehicles, volvoQueryKeys } from './useVolvo';

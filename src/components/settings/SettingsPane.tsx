@@ -4,6 +4,9 @@ import {
   Button,
   Card,
   Divider,
+  MessageBar,
+  MessageBarActions,
+  MessageBarBody,
   Tab,
   TabList,
   Text,
@@ -36,7 +39,10 @@ const settingsTabs = [
   { value: 'app', icon: <Settings20Regular /> },
 ] as const;
 
-export const SettingsPane: React.FC = () => {
+export const SettingsPane: React.FC<{
+  volvoSignIn?: 'connected' | 'failed' | null;
+  dismissVolvoSignIn?: () => void;
+}> = ({ volvoSignIn, dismissVolvoSignIn }) => {
   const { t } = useTranslation();
   const { activeTab, setActiveTab, closeSettings } = useSettingsUI();
   const { clearAll: clearPriceSettings, refetchIfStale } = usePriceSettings();
@@ -105,6 +111,14 @@ export const SettingsPane: React.FC = () => {
           {t('settings.closeButton')}
         </Button>
       </div>
+
+      {volvoSignIn && (
+        <MessageBar intent={volvoSignIn === 'connected' ? 'success' : 'error'} style={{ marginBottom: tokens.spacingVerticalM }}>
+          <MessageBarBody>{t(volvoSignIn === 'connected' ? 'volvo.chooseAfterSignIn' : 'volvo.signInFailed')}</MessageBarBody>
+          <MessageBarActions containerAction={<Button appearance="transparent" icon={<Dismiss20Regular />}
+            aria-label={t('common.close')} onClick={dismissVolvoSignIn} />} />
+        </MessageBar>
+      )}
 
       {/* Tab navigation */}
       <div ref={tabContainerRef} style={{ position: 'relative', marginBottom: tokens.spacingHorizontalL }}>

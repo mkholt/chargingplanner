@@ -55,6 +55,7 @@ export const LS_KEYS = {
   DEFAULT_LATEST: 'ev-default-latest',
   QUERY_CACHE: 'ev-price-query-cache',
   SKODA_VAULT: 'ev-skoda-vault',
+  VOLVO_PREVIEW: 'ev-volvo-preview',
 } as const;
 
 /** ISO 3779 VIN: 17 characters, letters I, O and Q are never used (same rule as the Škoda proxy) */

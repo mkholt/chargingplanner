@@ -6,8 +6,10 @@ import { useTranslation } from 'react-i18next';
 
 import { SelectableCard, Stack } from '@/components/ui';
 import { useCars, useSkodaProxy } from '@/contexts';
+import { useVolvoEnabled } from '@/hooks';
 
 import { AddSkodaCarForm } from './AddSkodaCarForm';
+import { AddVolvoCarForm } from './AddVolvoCarForm';
 import { CarForm } from './CarForm';
 import { type CarFormState, DEFAULT_CAR_FORM, isCarFormValid, toCarProfile } from './carFormState';
 
@@ -36,13 +38,14 @@ const AddCarCardButton: React.FC<AddCarCardButtonProps> = ({ icon, label, onClic
   </SelectableCard>
 );
 
-/** Add a car by hand, or from a Škoda when the Škoda connection is on */
+/** Add a car by hand, or from a supported provider */
 export const AddCarCard: React.FC = () => {
   const { t } = useTranslation();
   const { addCar, setSelectedCarId } = useCars();
   const { baseUrl } = useSkodaProxy();
   const [formState, setFormState] = useState<CarFormState | null>(null);
-  const [addingSkodaCar, setAddingSkodaCar] = useState(false);
+  const volvoEnabled = useVolvoEnabled();
+  const [provider, setProvider] = useState<'skoda' | 'volvo' | null>(null);
 
   const handleSave = () => {
     if (!formState || !isCarFormValid(formState)) return;
@@ -64,7 +67,8 @@ export const AddCarCard: React.FC = () => {
     );
   }
 
-  if (addingSkodaCar && baseUrl) return <AddSkodaCarForm onDone={() => setAddingSkodaCar(false)} />;
+  if (provider === 'skoda' && baseUrl) return <AddSkodaCarForm onDone={() => setProvider(null)} />;
+  if (provider === 'volvo' && volvoEnabled) return <AddVolvoCarForm onDone={() => setProvider(null)} />;
 
   const iconStyle = { color: tokens.colorNeutralForeground3 };
   return (
@@ -79,8 +83,16 @@ export const AddCarCard: React.FC = () => {
         <AddCarCardButton
           icon={<VehicleCar24Regular style={iconStyle} />}
           label={t('skoda.addCar.title')}
-          onClick={() => setAddingSkodaCar(true)}
+          onClick={() => setProvider('skoda')}
           testId="add-skoda-car-card"
+        />
+      )}
+      {volvoEnabled && (
+        <AddCarCardButton
+          icon={<VehicleCar24Regular style={iconStyle} />}
+          label={t('volvo.addCar')}
+          onClick={() => setProvider('volvo')}
+          testId="add-volvo-car-card"
         />
       )}
     </Stack>

@@ -27,7 +27,7 @@ curl -fsS http://127.0.0.1:8080/api/vehicle/capabilities
 sudo journalctl -u chargingplanner.service -n 50 --no-pager
 ```
 
-The capabilities endpoint should return `{"providers":["skoda"]}`. The service listens on `127.0.0.1:8080` by default; edit `/etc/chargingplanner/env` and restart the service to change its settings. For a public deployment, use an HTTPS reverse proxy, for example:
+With default settings the capabilities endpoint returns `{"providers":["skoda"]}`. See [Volvo setup](volvo-setup.md) to configure Volvo ID and the persistent session database. The service listens on `127.0.0.1:8080` by default; edit `/etc/chargingplanner/env` and restart the service to change its settings. For a public deployment, use an HTTPS reverse proxy, for example:
 
 ```caddyfile
 ev.example.com {

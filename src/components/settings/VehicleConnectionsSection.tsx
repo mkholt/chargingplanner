@@ -5,6 +5,7 @@ import { PlugConnected20Regular } from '@fluentui/react-icons';
 import { useTranslation } from 'react-i18next';
 
 import { Stack } from '@/components/ui';
+import { VolvoAccountSection } from '@/components/volvo';
 import { useVehicleProxy } from '@/contexts';
 
 import { SkodaVaultSection } from './SkodaVaultSection';
@@ -50,6 +51,7 @@ export const VehicleConnectionsSection: React.FC = () => {
           )}
         </Stack>
       </Stack>
+      {capabilities?.providers.includes('volvo') && <VolvoAccountSection />}
       {skoda && <SkodaVaultSection />}
     </Stack>
   );

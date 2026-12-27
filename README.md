@@ -57,7 +57,7 @@ npm run codegen:api  # Regenerate API types from swagger
 
 The app automatically enables vehicle connections when it detects a proxy on its own origin. There is no proxy URL to enter. Run the combined Linux release or self-host the proxy separately behind the app’s reverse proxy. Without a proxy, the planner still works with manually configured cars.
 
-The proxy currently supports read-only Škoda access. It hands out encrypted tokens, each locked to one VIN, and forwards only the vehicle reads the app needs.
+The proxy supports read-only Škoda access and optional [Volvo ID integration](docs/volvo-setup.md). It only forwards the vehicle reads the planner needs.
 
 ```bash
 npm run proxy:dev     # Run the proxy locally with reload

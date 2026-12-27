@@ -21,8 +21,9 @@ import { useTranslation } from 'react-i18next';
 import { CarSelector } from '@/components';
 import { BatteryPercentageSlider, TimeWindowSelector } from '@/components/form';
 import { SkodaVehicleStatus } from '@/components/skoda';
+import { VolvoVehicleStatus } from '@/components/volvo';
 import { type Car } from '@/contexts';
-import { type ChargePrefill, type FormInput, getChargePrefill, useDebouncedCallback, useIsMobile, useSkodaVehicleQuery } from '@/hooks';
+import { type ChargePrefill, type FormInput, getChargePrefill, toChargePrefill, useDebouncedCallback, useIsMobile, useSkodaVehicleQuery, useVolvoVehicle } from '@/hooks';
 import {
   CHARGING_POWER_OPTIONS,
   DEBOUNCE_MS,
@@ -102,12 +103,17 @@ export const InputForm: React.FC<Props> = ({
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
 
-  // Battery levels from the linked Škoda, if any. Values the user picks take precedence.
+  // Battery levels from the linked vehicle, if any. Values the user picks take precedence.
   // Use the first reading automatically. Later readings only change the plan when the user applies them.
   const { data: vehicle } = useSkodaVehicleQuery(selectedCar);
+  const volvo = useVolvoVehicle(selectedCar);
+  const volvoReading = volvo.data?.reading;
+  const isVolvo = !!selectedCar?.volvoVin;
   const [prefill, setPrefill] = useState<ChargePrefill | null>(null);
-  const latestPrefill = getChargePrefill(vehicle);
-  if (prefill === null && latestPrefill !== null) setPrefill(latestPrefill);
+  const latestPrefill = isVolvo
+    ? toChargePrefill(volvoReading?.batteryPercent, volvoReading?.targetPercent)
+    : getChargePrefill(vehicle);
+  if (prefill === null && latestPrefill !== null && !volvo.data?.stale) setPrefill(latestPrefill);
   const [startOverride, setStartOverride] = useState<number | null>(null);
   const [endOverride, setEndOverride] = useState<number | null>(null);
   const defaultTarget = selectedCar?.defaultTargetPercent ?? DEFAULT_TARGET_PERCENT;
@@ -125,9 +131,10 @@ export const InputForm: React.FC<Props> = ({
     || (prefill?.startPercent !== undefined && prefill.endPercent !== undefined && prefill.startPercent >= prefill.endPercent);
   const startPercent = allowNoCharge ? proposedStart : Math.min(proposedStart, endPercent - 1);
 
+  const vehicleTarget = isVolvo ? volvoReading?.targetPercent : vehicle?.charging?.settings?.targetStateOfChargeInPercent;
   const vehiclePlan = latestPrefill && {
     startPercent: latestPrefill.startPercent ?? startPercent,
-    endPercent: Math.max(vehicle?.charging?.settings?.targetStateOfChargeInPercent ?? endPercent, 1),
+    endPercent: Math.max(vehicleTarget ?? endPercent, 1),
     atChargeLimit: latestPrefill.atChargeLimit,
   };
   const applyVehiclePlan = vehiclePlan && (vehiclePlan.startPercent !== startPercent || vehiclePlan.endPercent !== endPercent)
@@ -164,7 +171,7 @@ export const InputForm: React.FC<Props> = ({
   };
   const triggerSubmit = (overrides: Parameters<typeof makeInput>[0]) => debouncedSubmit(makeInput(overrides));
 
-  // Calculate on mount and when the profile default or the applied Škoda prefill changes.
+  // Calculate on mount and when the profile default or the applied vehicle prefill changes.
   // Drop pending submissions before a new default/prefill takes effect or the user switches cars.
   useEffect(() => {
     onSubmit(makeInput());
@@ -253,16 +260,18 @@ export const InputForm: React.FC<Props> = ({
       {isContentVisible && (
         <>
           <CarSelector />
-          <SkodaVehicleStatus car={selectedCar} onApplyToPlan={applyVehiclePlan} />
+          {isVolvo
+            ? <VolvoVehicleStatus {...volvo} onApply={applyVehiclePlan} />
+            : <SkodaVehicleStatus car={selectedCar} onApplyToPlan={applyVehiclePlan} />}
           {/* Only while the data is shown: after locking the vault, the note would have nothing to refer to */}
           {latestPrefill?.atChargeLimit && prefill?.atChargeLimit && startPercent >= endPercent && (
             <Text
               size={200}
               block
               style={{ color: tokens.colorNeutralForeground3, marginBottom: tokens.spacingVerticalM }}
-              data-testid="skoda-at-charge-limit"
+              data-testid={isVolvo ? 'volvo-at-charge-limit' : 'skoda-at-charge-limit'}
             >
-              {t('skoda.vehicle.atChargeLimit')}
+              {t(isVolvo ? 'volvo.atChargeLimit' : 'skoda.vehicle.atChargeLimit')}
             </Text>
           )}
           <form

@@ -1,12 +1,22 @@
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 
 import proxyaddr from 'proxy-addr';
 import { z } from 'zod';
 
+import { VOLVO_CALLBACK_PATH } from '../../shared/vehicleRoutes';
+
 export type TokenSecrets = {
   currentKid: string;
   keys: Map<string, Uint8Array>;
+};
+
+export type VolvoConfig = {
+  clientId: string;
+  clientSecret: string;
+  apiKey: string;
+  redirectUri: URL;
+  preview?: boolean;
 };
 
 export type ProxyConfig = {
@@ -17,6 +27,8 @@ export type ProxyConfig = {
   cacheTtlSeconds: number;
   logLevel: string;
   tokenSecrets: TokenSecrets;
+  stateDbPath?: string;
+  volvo?: VolvoConfig;
 };
 
 export class ConfigError extends Error {}
@@ -42,6 +54,13 @@ const EnvSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   TOKEN_SECRETS_FILE: z.string().min(1).optional(),
   CREDENTIALS_DIRECTORY: z.string().min(1).optional(),
+  STATE_DIRECTORY: z.string().min(1).optional(),
+  APP_STATE_DB: z.string().min(1).optional(),
+  VOLVO_CLIENT_ID: z.string().trim().min(1).optional(),
+  VOLVO_CLIENT_SECRET: z.string().trim().min(1).optional(),
+  VOLVO_API_KEY: z.string().trim().regex(/^[!-~]+$/, 'Must be an HTTP API key').optional(),
+  VOLVO_REDIRECT_URI: z.url().optional(),
+  VOLVO_PREVIEW: z.enum(['true', 'false']).optional(),
 });
 
 /** 32 random bytes, standard base64 (e.g. `openssl rand -base64 32`). */
@@ -78,6 +97,24 @@ const loadTokenSecrets = (path: string): TokenSecrets => {
   };
 };
 
+const loadVolvoConfig = (vars: z.infer<typeof EnvSchema>): VolvoConfig | undefined => {
+  const { VOLVO_CLIENT_ID: clientId, VOLVO_CLIENT_SECRET: clientSecret, VOLVO_API_KEY: apiKey,
+    VOLVO_REDIRECT_URI: rawRedirectUri, VOLVO_PREVIEW: preview } = vars;
+  if (!clientId && !clientSecret && !apiKey && !rawRedirectUri) return undefined;
+  if (!clientId || !clientSecret || !apiKey || !rawRedirectUri) {
+    throw new ConfigError('Volvo requires VOLVO_CLIENT_ID, VOLVO_CLIENT_SECRET, VOLVO_API_KEY and VOLVO_REDIRECT_URI');
+  }
+  if (clientId.startsWith('dc-')) throw new ConfigError('Use a Volvo developer app registered with the new Volvo ID service');
+  const redirectUri = new URL(rawRedirectUri);
+  const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(redirectUri.hostname);
+  if ((redirectUri.protocol !== 'https:' && !(loopback && redirectUri.protocol === 'http:')) ||
+      redirectUri.pathname !== VOLVO_CALLBACK_PATH || redirectUri.username || redirectUri.password ||
+      redirectUri.search || redirectUri.hash) {
+    throw new ConfigError(`VOLVO_REDIRECT_URI must end with ${VOLVO_CALLBACK_PATH} and use HTTPS (except on localhost)`);
+  }
+  return { clientId, clientSecret, apiKey, redirectUri, preview: preview === 'true' };
+};
+
 /** Parses and validates configuration. Throws ConfigError; messages never include secret values. */
 export const loadConfig = (env: NodeJS.ProcessEnv = process.env): ProxyConfig => {
   const parsed = EnvSchema.safeParse(env);
@@ -93,7 +130,14 @@ export const loadConfig = (env: NodeJS.ProcessEnv = process.env): ProxyConfig =>
     throw new ConfigError('Set TOKEN_SECRETS_FILE, or run under systemd with LoadCredential=token-secrets:…');
   }
 
+  const volvo = loadVolvoConfig(vars);
+  const stateDbPath = vars.APP_STATE_DB ?? (vars.STATE_DIRECTORY ? join(vars.STATE_DIRECTORY, 'chargingplanner.sqlite') : undefined);
+  if ((stateDbPath && !isAbsolute(stateDbPath)) || (volvo && !stateDbPath)) {
+    throw new ConfigError('Set APP_STATE_DB to an absolute file path outside the web root');
+  }
   return {
+    ...(volvo ? { volvo } : {}),
+    stateDbPath,
     host: vars.HOST,
     port: vars.PORT,
     issuer: vars.TOKEN_ISSUER,
