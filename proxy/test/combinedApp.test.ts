@@ -58,6 +58,16 @@ describe('combined deployment', () => {
     expect(response.headers.get('cache-control')).toBe('no-store');
   });
 
+  it('mounts encrypted sharing under /api/sync without a Škoda token', async () => {
+    const response = await app.request('/api/sync/shares', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ciphertext: 'a.b.c.d.e' }),
+    });
+    expect(response.status).toBe(201);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  });
+
   it.each(['/api', '/api/skoda/missing', '/api/other'])('never serves SPA HTML on %s', async (path) => {
     const response = await app.request(path);
     expect(response.status).toBe(404);

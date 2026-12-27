@@ -423,12 +423,7 @@ export async function decodeSyncData(encoded: string): Promise<SyncData> {
 
 const MAX_URL_LENGTH = 2000;
 
-export async function generateShareableUrl(
-  cars: Car[],
-  settings?: PriceSettings | null,
-  skodaAccess?: SkodaAccessExport,
-): Promise<string | null> {
-  const encoded = await encodeSyncData(cars, settings, skodaAccess);
+export function formatShareableUrl(encoded: string): string | null {
   const baseUrl = window.location.origin + window.location.pathname;
   const url = `${baseUrl}#sync=${encoded}`;
 
@@ -461,12 +456,7 @@ export async function parseShareableUrl(url: string): Promise<SyncData | null> {
 
 const SYNC_CODE_PREFIX = 'EV:';
 
-export async function generateSyncCode(
-  cars: Car[],
-  settings?: PriceSettings | null,
-  skodaAccess?: SkodaAccessExport,
-): Promise<string> {
-  const encoded = await encodeSyncData(cars, settings, skodaAccess);
+export function formatSyncCode(encoded: string): string {
   return SYNC_CODE_PREFIX + encoded;
 }
 
