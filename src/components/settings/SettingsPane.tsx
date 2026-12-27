@@ -19,15 +19,15 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { SyncPanel } from '@/components/sync';
-import { type SettingsTab, usePriceSettings, useSettingsUI, useSkodaProxy } from '@/contexts';
+import { type SettingsTab, usePriceSettings, useSettingsUI, useVehicleProxy } from '@/contexts';
 import { useIsMobile } from '@/hooks';
 
 import { AggregationSection } from './AggregationSection';
 import { AppSettingsSection } from './AppSettingsSection';
 import { CarsSection } from './CarsSection';
 import { CompanySection } from './CompanySection';
-import { SkodaSection } from './SkodaSection';
 import { SupplierSection } from './SupplierSection';
+import { VehicleConnectionsSection } from './VehicleConnectionsSection';
 
 const settingsTabs = [
   { value: 'cars', icon: <VehicleCar20Regular /> },
@@ -40,7 +40,7 @@ export const SettingsPane: React.FC = () => {
   const { t } = useTranslation();
   const { activeTab, setActiveTab, closeSettings } = useSettingsUI();
   const { clearAll: clearPriceSettings, refetchIfStale } = usePriceSettings();
-  const { available: skodaAvailable } = useSkodaProxy();
+  const { capabilities } = useVehicleProxy();
   const isMobile = useIsMobile();
   const tabContainerRef = useRef<HTMLDivElement>(null);
   const fullTabListRef = useRef<HTMLDivElement>(null);
@@ -148,10 +148,10 @@ export const SettingsPane: React.FC = () => {
         {activeTab === 'app' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: tokens.spacingHorizontalXL }}>
             <AppSettingsSection />
-            {skodaAvailable && (
+            {!!capabilities?.providers.length && (
               <>
                 <Divider />
-                <SkodaSection />
+                <VehicleConnectionsSection />
               </>
             )}
           </div>

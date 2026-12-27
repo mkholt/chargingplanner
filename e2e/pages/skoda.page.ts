@@ -10,10 +10,8 @@ function slugify(name: string): string {
 
 export class SkodaPage {
   readonly page: Page;
-  // Settings → App → Škoda connection
+  // Settings → App → Vehicle Connections
   readonly settings: Locator;
-  readonly enableToggle: Locator;
-  readonly proxyUrl: Locator;
   readonly testConnectionButton: Locator;
   readonly connectionResult: Locator;
   // Password protection (vault)
@@ -38,11 +36,9 @@ export class SkodaPage {
 
   constructor(page: Page) {
     this.page = page;
-    this.settings = page.getByTestId('skoda-settings');
-    this.enableToggle = page.getByTestId('skoda-enable-toggle');
-    this.proxyUrl = page.getByTestId('skoda-proxy-url');
-    this.testConnectionButton = page.getByTestId('skoda-test-connection-button');
-    this.connectionResult = page.getByTestId('skoda-connection-result');
+    this.settings = page.getByTestId('vehicle-connections-settings');
+    this.testConnectionButton = page.getByTestId('vehicle-proxy-test-button');
+    this.connectionResult = page.getByTestId('vehicle-proxy-test-result');
     this.vaultSettings = page.getByTestId('skoda-vault-settings');
     this.vaultStatus = page.getByTestId('skoda-vault-status');
     this.linkSection = page.getByTestId('skoda-link-section');
@@ -65,10 +61,6 @@ export class SkodaPage {
   }
 
   // ========== Settings ==========
-
-  async enableProxy(): Promise<void> {
-    await this.enableToggle.check();
-  }
 
   async testConnection(): Promise<void> {
     await this.testConnectionButton.click();

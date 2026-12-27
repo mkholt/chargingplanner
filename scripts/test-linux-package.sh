@@ -27,7 +27,7 @@ if ! grep -q 'chargingplanner listening' "$stage/server.log"; then
   cat "$stage/server.log" >&2
   exit 1
 fi
-[[ $(curl -fsS "$base/api/skoda/healthz") == '{"status":"ok"}' ]]
+[[ $(curl -fsS "$base/api/vehicle/healthz") == '{"status":"ok"}' ]]
 curl -fsS "$base/" > "$stage/served.html"
 cmp "$stage/served.html" "$stage/web/index.html"
 curl -fsSI "$base/sw.js" >/dev/null

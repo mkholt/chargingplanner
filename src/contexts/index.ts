@@ -21,7 +21,7 @@ export type {
 } from './PriceSettingsContext';
 
 // Škoda proxy and token vault
-export { SkodaProxyProvider, useSkodaProxy } from './SkodaProxyContext';
+export { VehicleProxyProvider, useVehicleProxy, useSkodaProxy } from './VehicleProxyContext';
 export { SkodaVaultProvider, useSkodaVault } from './SkodaVaultContext';
 export type { AutoLockMinutes, StoredLink } from './SkodaVaultContext';
 

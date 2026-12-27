@@ -5,11 +5,13 @@ How to run the Škoda proxy separately from the frontend on a Linux host. For a 
 **Docker is not required.** The primary setup is Node.js + systemd behind the web server that serves the app. Apache, nginx and Caddy are all covered below. Docker is an optional alternative.
 
 ```
-Browser ──HTTPS──▶ Apache / nginx / Caddy ──┬── /api/skoda/* ──http://127.0.0.1:8080/*──▶ skoda-proxy (Node, systemd) ──HTTPS──▶ MyŠkoda API
+Browser ──HTTPS──▶ Apache / nginx / Caddy ──┬── /api/vehicle/* ──http://127.0.0.1:8080/*──▶ skoda-proxy (Node, systemd) ──HTTPS──▶ MyŠkoda API
                    (serves the app)         └── everything else ──▶ the app's static files
 ```
 
-The app always calls the proxy at `/api/skoda` on its own origin, e.g. `https://ev.example.com/api/skoda`. Nothing is configured in the app: on every load it checks `/api/skoda/healthz` and only shows the Škoda connection when the proxy answers. Deploy the app without the proxy and the Škoda connection is simply hidden.
+Serve the proxy on the app's own origin under `/api/vehicle/`. The app discovers vehicle connections at `/api/vehicle/capabilities`. No URL or toggle is configured in the browser. Deploy the app without the proxy and vehicle connections are hidden.
+
+If upgrading a split deployment, replace the old `/api/skoda/` mount with `/api/vehicle/` and update the frontend and proxy together. Car profiles remain, but any Škoda connection saved against the old URL needs to be re-linked.
 
 ## 1. Prerequisites
 
@@ -154,7 +156,7 @@ sudo dnf install httpd
 sudo setsebool -P httpd_can_network_connect 1
 ```
 
-### 4.2 Mount the proxy at `/api/skoda/`
+### 4.2 Mount the proxy at `/api/vehicle/`
 
 Add the following inside the app's existing `<VirtualHost *:443>`:
 
@@ -162,8 +164,8 @@ Add the following inside the app's existing `<VirtualHost *:443>`:
 # Reverse proxy only. NEVER enable forward proxying.
 ProxyRequests Off
 
-<Location "/api/skoda/">
-    # The trailing slashes strip the /api/skoda prefix: /api/skoda/healthz → /healthz
+<Location "/api/vehicle/">
+    # The trailing slashes strip the /api/vehicle prefix: /api/vehicle/healthz → /healthz
     ProxyPass        "http://127.0.0.1:8080/" connectiontimeout=5 timeout=15
     ProxyPassReverse "http://127.0.0.1:8080/"
     # mod_proxy_http adds X-Forwarded-For / -Host / -Server automatically.
@@ -177,7 +179,7 @@ ProxyRequests Off
 
 If the site already uses `FallbackResource /index.html`, it leaves requests handled by `ProxyPass` alone; don't add a second fallback. If the site uses `mod_rewrite`, update its existing SPA fallback to exclude `/api` and `/api/…`. On Debian / Ubuntu, enable the module with `sudo a2enmod rewrite` if it isn't already enabled.
 
-Keep the `<Location "/api/skoda/">` block from §4.2 directly inside the HTTPS vhost. Put the rewrite rules in a **separate `<Directory>` block** inside that same vhost, replacing `/var/www/ev/htdocs` with the actual `DocumentRoot` filesystem path. Merge into the existing block if there is one. Don't put these rules directly at vhost scope: the `!-f` test needs the mapped filesystem path, which may not be available there yet.
+Keep the `<Location "/api/vehicle/">` block from §4.2 directly inside the HTTPS vhost. Put the rewrite rules in a **separate `<Directory>` block** inside that same vhost, replacing `/var/www/ev/htdocs` with the actual `DocumentRoot` filesystem path. Merge into the existing block if there is one. Don't put these rules directly at vhost scope: the `!-f` test needs the mapped filesystem path, which may not be available there yet.
 
 ```apache
 <Directory "/var/www/ev/htdocs">
@@ -204,8 +206,8 @@ sudo apachectl configtest && sudo systemctl reload apache2      # or httpd
 Add this to the app's existing `server` block:
 
 ```nginx
-location /api/skoda/ {
-    # The trailing slash on proxy_pass strips the /api/skoda prefix: /api/skoda/healthz → /healthz
+location /api/vehicle/ {
+    # The trailing slash on proxy_pass strips the /api/vehicle prefix: /api/vehicle/healthz → /healthz
     proxy_pass http://127.0.0.1:8080/;
     proxy_set_header Host              $host;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
@@ -216,14 +218,14 @@ location /api/skoda/ {
 }
 ```
 
-nginx picks the longest matching prefix, so the app's usual `location / { try_files $uri /index.html; }` does not catch `/api/skoda/`. Don't put a fallback `try_files` at server level, where it would apply to every path.
+nginx picks the longest matching prefix, so the app's usual `location / { try_files $uri /index.html; }` does not catch `/api/vehicle/`. Don't put a fallback `try_files` at server level, where it would apply to every path.
 
 ## 6. Reverse proxy: Caddy (alternative)
 
 ```caddyfile
 ev.example.com {
-    # handle_path strips the /api/skoda prefix: /api/skoda/healthz → /healthz
-    handle_path /api/skoda/* {
+    # handle_path strips the /api/vehicle prefix: /api/vehicle/healthz → /healthz
+    handle_path /api/vehicle/* {
         request_body {
             max_size 4KB
         }
@@ -237,7 +239,7 @@ ev.example.com {
 }
 ```
 
-Keep the app's `try_files` inside its own `handle` block. At site level Caddy runs `try_files` before `handle_path`, and it would rewrite `/api/skoda/*` to `index.html`. Caddy sets `X-Forwarded-For` / `X-Forwarded-Proto` itself.
+Keep the app's `try_files` inside its own `handle` block. At site level Caddy runs `try_files` before `handle_path`, and it would rewrite `/api/vehicle/*` to `index.html`. Caddy sets `X-Forwarded-For` / `X-Forwarded-Proto` itself.
 
 ## 7. Docker (optional)
 
@@ -291,7 +293,7 @@ sudo install -o 65532 -g 65532 -m 400 /etc/skoda-proxy/token-secrets /etc/skoda-
 
 The app needs no build settings for the proxy. The same build works with or without one.
 
-`npm run build` adds a Content-Security-Policy `<meta>` tag to `dist/index.html`. It allows scripts only from the app's own origin and limits `connect-src` to `'self' https://stromligning.dk`. `'self'` covers the proxy at `/api/skoda`.
+`npm run build` adds a Content-Security-Policy `<meta>` tag to `dist/index.html`. It allows scripts only from the app's own origin and limits `connect-src` to `'self' https://stromligning.dk`. `'self'` covers the proxy at `/api/vehicle`.
 
 A `<meta>` CSP cannot set `frame-ancestors`, so also send the policy as a header from the web server that serves the app. Use the same value as the meta tag (copy it from `dist/index.html`) and add `frame-ancestors 'none'`:
 
@@ -310,22 +312,22 @@ When both the header and the meta tag are present, the browser enforces both, so
 ## 9. Verify the deployment
 
 ```bash
-# Health → expect HTTP 200 and {"status":"ok"}. See §11 if it fails.
-curl -si https://ev.example.com/api/skoda/healthz
+# Discovery → expect HTTP 200 and {"providers":["skoda"]}. See §11 if it fails.
+curl -si https://ev.example.com/api/vehicle/capabilities
 
 # Another origin → expect no Access-Control-Allow-Origin header
-curl -si -X OPTIONS https://ev.example.com/api/skoda/v1/vehicles/TMBXXXXXXXXXXXXXX \
+curl -si -X OPTIONS https://ev.example.com/api/vehicle/v1/vehicles/TMBXXXXXXXXXXXXXX \
   -H 'Origin: https://evil.example' -H 'Access-Control-Request-Method: GET'
 
 # No token → expect 401
-curl -si https://ev.example.com/api/skoda/v1/vehicles/TMBXXXXXXXXXXXXXX
+curl -si https://ev.example.com/api/vehicle/v1/vehicles/TMBXXXXXXXXXXXXXX
 
 # Forward-proxy abuse check → must NOT return example.org content
 curl -si -x https://ev.example.com:443 http://example.org/
 ```
 
 Then, in the app:
-1. Reload it, open **Settings → App → Škoda Connection** and enable the proxy. The URL shown is `https://ev.example.com/api/skoda`.
+1. Reload the app and open **Settings → App → Vehicle Connections**. If the proxy is reachable, it is already enabled.
 2. Run **Test connection**.
 3. Link each car, or add it with **Add Škoda car** in Settings → Cars.
 
@@ -353,16 +355,16 @@ Rebuild, copy `proxy/dist` over `/opt/skoda-proxy/dist`, then run `sudo systemct
 
 | Symptom | Likely cause |
 |---|---|
-| Apache returns `502`/`503` for `/api/skoda/healthz` | Test the Node listener directly, then check the Apache error log (see below). |
-| Škoda Connection missing from Settings | `/api/skoda/healthz` doesn't answer with `{"status":"ok"}`. If it returns the app's `index.html` (not an Apache error page), the fallback is handling the API request; check the proxy mount and fallback in §4–§6. |
-| Browser: CSP blocks `/api/skoda` | The server's CSP header lacks `connect-src 'self'`. |
+| Apache returns `502`/`503` for `/api/vehicle/healthz` | Test the Node listener directly, then check the Apache error log (see below). |
+| Vehicle Connections missing from Settings | `/api/vehicle/capabilities` doesn't answer with `{"providers":["skoda"]}`. If it returns the app's `index.html` (not an Apache error page), the fallback is handling the API request; check the proxy mount and fallback in §4–§6. |
+| Browser: CSP blocks `/api/vehicle` | The server's CSP header lacks `connect-src 'self'`. |
 | All users share one rate limit | `TRUSTED_PROXIES` isn't set, so every request appears to come from `127.0.0.1`. |
 | `401 key-revoked` for a car | The Škoda key expired or was deleted in MyŠkoda. Re-link the car in the app. |
 | Service fails at start with a config error | The proxy validates config at startup, and the journal shows which variable is invalid. |
 
 ### Apache returns `503` for the health check
 
-The SPA rewrite skips `/api/skoda/healthz`; an Apache `503` page is not the app's `index.html`. Start by testing the backend **on the Apache host**, using the address and port in `ProxyPass` and the backend path `/healthz` (without `/api/skoda`):
+The SPA rewrite skips `/api/vehicle/healthz`; an Apache `503` page is not the app's `index.html`. Start by testing the backend **on the Apache host**, using the address and port in `ProxyPass` and the backend path `/healthz` (without `/api/vehicle`):
 
 ```bash
 curl -siS --max-time 5 http://127.0.0.1:8080/healthz

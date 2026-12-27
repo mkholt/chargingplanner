@@ -1,16 +1,15 @@
 import { http, HttpResponse } from 'msw';
 
 import {
-  checkSkodaProxyHealth,
   fetchSkodaVehicle,
   issueSkodaToken,
-  SKODA_PROXY_URL,
+  VEHICLE_PROXY_URL,
   SkodaProxyError,
 } from '@/api';
 import { MOCK_SKODA } from '@/test/mocks';
 import { server } from '@/test/mocks/server';
 
-const PROXY_URL = SKODA_PROXY_URL;
+const PROXY_URL = VEHICLE_PROXY_URL;
 const { VIN, API_KEY } = MOCK_SKODA;
 
 describe('issueSkodaToken', () => {
@@ -117,27 +116,5 @@ describe('response validation', () => {
     const error = await fetchSkodaVehicle(PROXY_URL, 'jwt', VIN).catch(e => e);
 
     expect(error).toMatchObject({ problemType: 'invalid-response' });
-  });
-});
-
-describe('checkSkodaProxyHealth', () => {
-  it('is true for a healthy proxy', async () => {
-    expect(await checkSkodaProxyHealth(PROXY_URL)).toBe(true);
-  });
-
-  it('is false when the proxy cannot be reached', async () => {
-    server.use(http.get('*/healthz', () => HttpResponse.error()));
-
-    expect(await checkSkodaProxyHealth(PROXY_URL)).toBe(false);
-  });
-
-  it('is false when the web server answers with the app page instead', async () => {
-    // No proxy deployed: the SPA fallback serves index.html for /api/skoda/healthz
-    server.use(http.get('*/healthz', () => new HttpResponse('<!doctype html><html></html>', {
-      status: 200,
-      headers: { 'Content-Type': 'text/html' },
-    })));
-
-    expect(await checkSkodaProxyHealth(PROXY_URL)).toBe(false);
   });
 });

@@ -339,17 +339,15 @@ export const da = {
       failedToStart: 'Kunne ikke starte kamera',
     },
     // Škoda-proxy integration
+    vehicleConnections: {
+      title: 'Bilforbindelser',
+      description: 'Denne installation tilbyder automatisk biladgang. Tilknyt din bil under Biler.',
+      testConnection: 'Test forbindelse',
+      connectionOk: 'Forbundet til bilproxyen',
+      connectionFailed: 'Kunne ikke få forbindelse til bilproxyen',
+    },
     skoda: {
       unexpectedError: 'Noget gik galt. Prøv igen.',
-      settings: {
-        title: 'Škoda-forbindelse',
-        description: 'Hent din Škodas batteriniveau og ladegrænse gennem din egen Škoda-proxy, og brug dem som start og mål for opladningen.',
-        enable: 'Brug Škoda-proxy',
-        proxy: 'Proxy',
-        testConnection: 'Test forbindelse',
-        connectionOk: 'Forbundet til proxyen',
-        connectionFailed: 'Kunne ikke nå proxyen',
-      },
       vault: {
         title: 'Adgangskodebeskyttelse',
         description: 'Beskyt den Škoda-adgang, der er gemt i denne browser, med en adgangskode.',

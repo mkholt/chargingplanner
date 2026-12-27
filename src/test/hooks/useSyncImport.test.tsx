@@ -1,21 +1,21 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 
-import { SKODA_PROXY_URL } from '@/api';
+import { VEHICLE_PROXY_URL } from '@/api';
 import {
   CarsProvider,
   PriceSettingsProvider,
-  SkodaProxyProvider,
+  VehicleProxyProvider,
   SkodaVaultProvider,
   useCars,
   useSkodaVault,
+  useVehicleProxy,
 } from '@/contexts';
 import { useSyncImport } from '@/hooks';
 import { MOCK_SKODA } from '@/test/mocks';
 import { createTestQueryClient, stubLocalStorage } from '@/test/utils/testUtils';
 import {
   generateExportCode,
-  LS_KEYS,
   sealAccess,
   type SyncData,
   VaultLockedError,
@@ -47,7 +47,7 @@ async function syncDataWithAccess(): Promise<SyncData> {
       skoda: {
         vin: MOCK_SKODA.VIN,
         expiresAt: '2027-01-22T12:00:00.000Z',
-        proxyUrl: SKODA_PROXY_URL,
+        proxyUrl: VEHICLE_PROXY_URL,
         sealedToken: await sealAccess({ vin: MOCK_SKODA.VIN, token: TOKEN }, EXPORT_CODE),
       },
     }],
@@ -58,7 +58,7 @@ describe('useSyncImport with Škoda access', () => {
   let store: Record<string, string>;
 
   beforeEach(() => {
-    store = { [LS_KEYS.SKODA_PROXY]: JSON.stringify({ enabled: true }) };
+    store = {};
     stubLocalStorage(store);
   });
 
@@ -72,17 +72,23 @@ describe('useSyncImport with Škoda access', () => {
       <QueryClientProvider client={queryClient}>
         <CarsProvider>
           <PriceSettingsProvider>
-            <SkodaProxyProvider>
+            <VehicleProxyProvider>
               <SkodaVaultProvider>{children}</SkodaVaultProvider>
-            </SkodaProxyProvider>
+            </VehicleProxyProvider>
           </PriceSettingsProvider>
         </CarsProvider>
       </QueryClientProvider>
     );
-    return renderHook(() => ({ syncImport: useSyncImport(), cars: useCars().cars, vault: useSkodaVault() }), { wrapper });
+    return renderHook(() => ({
+      syncImport: useSyncImport(),
+      cars: useCars().cars,
+      vault: useSkodaVault(),
+      checking: useVehicleProxy().checking,
+    }), { wrapper });
   }
 
   async function importCar(result: ReturnType<typeof renderImport>['result']) {
+    await waitFor(() => expect(result.current.checking).toBe(false));
     const data = await syncDataWithAccess();
     act(() => result.current.syncImport.confirmImport(data, [0], false));
   }
@@ -94,7 +100,7 @@ describe('useSyncImport with Škoda access', () => {
 
     const car = result.current.cars[0];
     expect(car.defaultTargetPercent).toBe(90);
-    expect(car.skoda).toEqual({ vin: MOCK_SKODA.VIN, expiresAt: '2027-01-22T12:00:00.000Z', proxyUrl: SKODA_PROXY_URL });
+    expect(car.skoda).toEqual({ vin: MOCK_SKODA.VIN, expiresAt: '2027-01-22T12:00:00.000Z', proxyUrl: VEHICLE_PROXY_URL });
     expect(result.current.syncImport.pendingAccessCount).toBe(1);
 
     await act(() => result.current.syncImport.completeAccess(EXPORT_CODE));

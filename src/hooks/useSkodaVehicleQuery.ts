@@ -36,7 +36,7 @@ export function getChargePrefill(vehicle: SkodaVehicle | undefined): ChargePrefi
 
 /**
  * Live vehicle data for a car linked to Škoda.
- * Disabled when the proxy is off, the car isn't linked, its access has expired, or its token isn't available
+ * Disabled when no Škoda proxy is available, the car isn't linked, its access has expired, or its token isn't available
  * (e.g. vault locked).
  * With `observeOnly`, no request is made; the hook only reflects data or errors already in the cache.
  */

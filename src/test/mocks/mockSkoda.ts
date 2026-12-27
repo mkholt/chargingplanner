@@ -1,9 +1,11 @@
 import { VIN_PATTERN } from '@/utils';
 import type { components } from '@/types/skoda';
 
-/** Mock Škoda proxy, at /api/skoda on any origin like the real one */
+import { VEHICLE_API_PATH } from '../../../shared/vehicleRoutes';
+
+/** Mock Škoda support on the same vehicle API path as the real proxy. */
 export const MOCK_SKODA = {
-  PROXY_PATH: '/api/skoda',
+  PROXY_PATH: VEHICLE_API_PATH,
   /** localStorage key: when set, the mock answers like a web server without a proxy (the app page) */
   ABSENT_STORAGE_KEY: 'mock-skoda-proxy-absent',
   VIN: 'TMBJJ7NE8L0123456',
