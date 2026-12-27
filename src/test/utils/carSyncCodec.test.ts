@@ -1,7 +1,7 @@
 import {
   encodeSyncData,
   decodeSyncData,
-  generateSyncCode,
+  formatSyncCode,
   parseSyncCode,
   parseAnyFormat,
   detectInputFormat,
@@ -188,17 +188,17 @@ describe('encodeSyncData / decodeSyncData', () => {
   });
 });
 
-describe('generateSyncCode / parseSyncCode', () => {
+describe('formatSyncCode / parseSyncCode', () => {
   it('generates code with EV: prefix', async () => {
     const cars: Car[] = [{ id: '1', name: 'Test', batterySize: 50, maxPower: 7 }];
-    const code = await generateSyncCode(cars);
+    const code = formatSyncCode(await encodeSyncData(cars));
 
     expect(code.startsWith('EV:')).toBe(true);
   });
 
   it('parses valid sync code', async () => {
     const cars: Car[] = [{ id: '1', name: 'Test Car', batterySize: 60, maxPower: 11 }];
-    const code = await generateSyncCode(cars);
+    const code = formatSyncCode(await encodeSyncData(cars));
     const parsed = await parseSyncCode(code);
 
     expect(parsed).not.toBeNull();
@@ -217,7 +217,7 @@ describe('generateSyncCode / parseSyncCode', () => {
 
   it('handles whitespace in code', async () => {
     const cars: Car[] = [{ id: '1', name: 'Test', batterySize: 50, maxPower: 7 }];
-    const code = '  ' + await generateSyncCode(cars) + '  ';
+    const code = '  ' + formatSyncCode(await encodeSyncData(cars)) + '  ';
     const parsed = await parseSyncCode(code);
 
     expect(parsed).not.toBeNull();
@@ -249,7 +249,7 @@ describe('parseAnyFormat', () => {
   const cars: Car[] = [{ id: '1', name: 'Test Car', batterySize: 50, maxPower: 7 }];
 
   it('parses sync code format', async () => {
-    const code = await generateSyncCode(cars);
+    const code = formatSyncCode(await encodeSyncData(cars));
     const result = await parseAnyFormat(code);
 
     expect(result).not.toBeNull();

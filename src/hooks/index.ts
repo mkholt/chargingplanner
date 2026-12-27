@@ -29,3 +29,4 @@ export {
 export { useSkodaAccessExport, type SkodaAccessExportState } from './useSkodaAccessExport';
 export { useSkodaLink, useSkodaLinkStatus, type SkodaLookup } from './useSkodaLink';
 export { useSyncImport } from './useSyncImport';
+export { useSyncExport } from './useSyncExport';
