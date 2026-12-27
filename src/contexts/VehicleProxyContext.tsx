@@ -1,8 +1,9 @@
-import React, { createContext, useContext } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 
-import { discoverVehicleProxy, VEHICLE_PROXY_URL, type VehicleProxyCapabilities } from '@/api';
+import { discoverVehicleProxy, vehicleCapabilitiesQueryKey, VEHICLE_PROXY_URL, type VehicleProxyCapabilities } from '@/api';
+import { LS_KEYS } from '@/utils';
 
 type VehicleProxyContextType = {
   capabilities: VehicleProxyCapabilities | null;
@@ -13,8 +14,31 @@ type VehicleProxyContextType = {
 const VehicleProxyContext = createContext<VehicleProxyContextType | null>(null);
 
 export const VehicleProxyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [previewEnabled] = useState(() => {
+    const preview = new URLSearchParams(window.location.search).get('preview');
+    if (preview === 'volvo' || preview === 'off') return preview === 'volvo';
+    try {
+      return localStorage.getItem(LS_KEYS.VOLVO_PREVIEW) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const preview = url.searchParams.get('preview');
+    if (preview !== 'volvo' && preview !== 'off') return;
+    try {
+      if (preview === 'volvo') localStorage.setItem(LS_KEYS.VOLVO_PREVIEW, 'true');
+      else localStorage.removeItem(LS_KEYS.VOLVO_PREVIEW);
+    } catch {
+      return; // The URL still applies on this page if browser storage is unavailable.
+    }
+    url.searchParams.delete('preview');
+    window.history.replaceState(window.history.state, '', url);
+  }, []);
+
   const { data, isFetching, refetch } = useQuery({
-    queryKey: ['vehicleProxyCapabilities'],
+    queryKey: vehicleCapabilitiesQueryKey,
     queryFn: ({ signal }) => discoverVehicleProxy(signal),
     staleTime: 0,
     retry: false,
@@ -23,9 +47,14 @@ export const VehicleProxyProvider: React.FC<{ children: React.ReactNode }> = ({ 
     refetchOnReconnect: true,
   });
 
+  // Preview only controls discoverability; it does not grant access to Volvo accounts or vehicles.
+  const capabilities = data?.volvoPreview && !previewEnabled
+    ? { providers: data.providers.filter(provider => provider !== 'volvo') }
+    : data ?? null;
+
   return (
     <VehicleProxyContext.Provider value={{
-      capabilities: data ?? null,
+      capabilities,
       checking: isFetching,
       checkConnection: async () => {
         const result = await refetch({ cancelRefetch: false });

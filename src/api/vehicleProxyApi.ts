@@ -1,7 +1,10 @@
 import { VEHICLE_CAPABILITIES_URL } from './config';
 
+export const vehicleCapabilitiesQueryKey = ['vehicleProxyCapabilities'] as const;
+
 export type VehicleProxyCapabilities = {
   providers: readonly string[];
+  volvoPreview?: true;
 };
 
 /** Detect providers on this deployment; never accept a proxy URL from a response or user input. */
@@ -19,6 +22,6 @@ export async function discoverVehicleProxy(signal?: AbortSignal): Promise<Vehicl
 
   const body = await response.json() as Partial<VehicleProxyCapabilities> | null;
   return Array.isArray(body?.providers) && body.providers.every(provider => typeof provider === 'string')
-    ? { providers: body.providers }
+    ? { providers: body.providers, ...(body.volvoPreview === true && { volvoPreview: true }) }
     : null;
 }

@@ -26,6 +26,11 @@ export function getChargePrefill(vehicle: SkodaVehicle | undefined): ChargePrefi
   const charging = vehicle?.charging;
   const stateOfCharge = charging?.status?.battery?.stateOfChargeInPercent;
   const target = charging?.settings?.targetStateOfChargeInPercent;
+  return toChargePrefill(stateOfCharge, target);
+}
+
+/** Translate optional readings from any provider into planner values. */
+export function toChargePrefill(stateOfCharge?: number, target?: number): ChargePrefill | null {
   if (stateOfCharge === undefined && target === undefined) return null;
   // Without a known limit, only a full battery is at it
   if (stateOfCharge !== undefined && stateOfCharge >= (target ?? 100)) {

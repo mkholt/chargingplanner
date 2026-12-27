@@ -25,6 +25,8 @@ export type Car = {
   maxPower: number;
   defaultTargetPercent?: number;
   skoda?: SkodaLink;
+  /** Volvo VIN only. Account credentials stay on the proxy and are not exported. */
+  volvoVin?: string;
 };
 
 /** Consolidated state for cars and selection */

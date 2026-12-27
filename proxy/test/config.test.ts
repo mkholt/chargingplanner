@@ -37,6 +37,59 @@ describe('loadConfig', () => {
     expect(config.tokenSecrets.keys.get('k1')).toHaveLength(32);
   });
 
+  it('defaults the application database to the systemd state directory', () => {
+    const { dir, path } = writeSecrets({ current: 'k1', keys: { k1: KEY } });
+    const config = loadConfig({
+      ...baseEnv(path), STATE_DIRECTORY: dir,
+      VOLVO_CLIENT_ID: 'volvo-app', VOLVO_CLIENT_SECRET: 'secret', VOLVO_API_KEY: 'vcc-key',
+      VOLVO_REDIRECT_URI: 'https://charge.example/api/vehicle/v1/volvo/callback',
+    });
+    expect(config.stateDbPath).toBe(join(dir, 'chargingplanner.sqlite'));
+    expect(config.volvo?.redirectUri.origin).toBe('https://charge.example');
+  });
+
+  it('can set an explicit application database without enabling Volvo', () => {
+    const { dir, path } = writeSecrets({ current: 'k1', keys: { k1: KEY } });
+    const db = join(dir, 'custom.sqlite');
+    const config = loadConfig({ ...baseEnv(path), STATE_DIRECTORY: dir, APP_STATE_DB: db });
+    expect(config.stateDbPath).toBe(db);
+    expect(config.volvo).toBeUndefined();
+    expect(() => loadConfig({ ...baseEnv(path), APP_STATE_DB: 'relative.sqlite' })).toThrow(/APP_STATE_DB/);
+  });
+
+  it.each([
+    'http://charge.example/api/vehicle/v1/volvo/callback',
+    'https://charge.example/alternate',
+    'https://charge.example/api/vehicle/v1/volvo/callback?next=https://other.example',
+  ])('rejects unsupported Volvo callbacks: %s', (redirectUri) => {
+    const { dir, path } = writeSecrets({ current: 'k1', keys: { k1: KEY } });
+    expect(() => loadConfig({
+      ...baseEnv(path), STATE_DIRECTORY: dir,
+      VOLVO_CLIENT_ID: 'volvo-app', VOLVO_CLIENT_SECRET: 'secret', VOLVO_API_KEY: 'vcc-key',
+      VOLVO_REDIRECT_URI: redirectUri,
+    })).toThrow(/VOLVO_REDIRECT_URI/);
+  });
+
+  it('rejects partial Volvo configuration without revealing credentials', () => {
+    const { path } = writeSecrets({ current: 'k1', keys: { k1: KEY } });
+    expect(() => loadConfig({ ...baseEnv(path), VOLVO_CLIENT_SECRET: 'private-secret' })).toThrow(
+      expect.objectContaining({ message: expect.not.stringContaining('private-secret') }),
+    );
+  });
+
+  it('can mark a configured Volvo integration as a preview', () => {
+    const { dir, path } = writeSecrets({ current: 'k1', keys: { k1: KEY } });
+    const vars = {
+      ...baseEnv(path), STATE_DIRECTORY: dir, VOLVO_CLIENT_ID: 'volvo-app',
+      VOLVO_CLIENT_SECRET: 'test-secret', VOLVO_API_KEY: 'test-key',
+      VOLVO_REDIRECT_URI: 'https://charge.example/api/vehicle/v1/volvo/callback', VOLVO_PREVIEW: 'true',
+    };
+    expect(loadConfig(vars).volvo?.preview).toBe(true);
+    expect(loadConfig({ ...vars, VOLVO_PREVIEW: 'false' }).volvo?.preview).toBe(false);
+    expect(() => loadConfig({ ...vars, VOLVO_PREVIEW: 'typo' })).toThrow(/VOLVO_PREVIEW/);
+    expect(loadConfig({ ...baseEnv(path), VOLVO_PREVIEW: 'true' }).volvo).toBeUndefined();
+  });
+
   it('parses a comma separated list', () => {
     const { path } = writeSecrets({ current: 'k1', keys: { k1: KEY } });
 

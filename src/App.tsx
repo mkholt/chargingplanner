@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 
 import {
   Button,
@@ -26,17 +26,33 @@ import {
   usePriceSettings,
   useSettingsUI,
 } from '@/contexts';
-import { type FormInput, skodaQueryKeys, useIsMobile, usePricesQuery } from '@/hooks';
+import { type FormInput, skodaQueryKeys, useIsMobile, usePricesQuery, useVolvoSession, volvoQueryKeys } from '@/hooks';
 
 const AppContent: React.FC = () => {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
   // Settings UI state from context
-  const { isOpen: settingsOpen, toggleSettings } = useSettingsUI();
+  const { isOpen: settingsOpen, openSettings, toggleSettings } = useSettingsUI();
+  const [volvoSignIn, setVolvoSignIn] = useState<'connected' | 'failed' | null>(() => {
+    const result = new URLSearchParams(window.location.search).get('volvo');
+    return result === 'connected' || result === 'failed' ? result : null;
+  });
+  useEffect(() => {
+    if (!volvoSignIn) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('volvo');
+    window.history.replaceState(window.history.state, '', url);
+    openSettings(volvoSignIn === 'connected' ? 'cars' : 'app');
+  }, [openSettings, volvoSignIn]);
+  const dismissVolvoSignIn = () => setVolvoSignIn(null);
   const mobileSettingsOpen = isMobile && settingsOpen;
 
   // Get car selection from context
   const { selectedCarId, selectedCar } = useCars();
+  const { data: volvoConnectionId } = useVolvoSession();
+  const inputKey = selectedCar?.volvoVin
+    ? `${selectedCarId}:${selectedCar.volvoVin}:${volvoConnectionId ?? ''}`
+    : selectedCarId ?? 'no-car';
 
   // Get aggregation settings from context
   const { resolved: priceSettings } = usePriceSettings();
@@ -56,6 +72,10 @@ const AppContent: React.FC = () => {
         refreshPrices(),
         selectedCarId && queryClient.refetchQueries(
           { queryKey: skodaQueryKeys.forCar(selectedCarId), type: 'active' },
+          { cancelRefetch: false },
+        ),
+        selectedCarId && queryClient.refetchQueries(
+          { queryKey: volvoQueryKeys.forCar(selectedCarId), type: 'active' },
           { cancelRefetch: false },
         ),
       ]);
@@ -132,14 +152,14 @@ const AppContent: React.FC = () => {
       >
         <div style={{ flex: isMobile ? '0 0 auto' : '1 1 320px', maxWidth: isMobile ? '100%' : 400 }}>
           <InputForm
-            key={selectedCarId ?? 'no-car'}
+            key={inputKey}
             selectedCar={selectedCar}
             onSubmit={handleSubmit}
           />
         </div>
         <div style={{ flex: isMobile ? '1 1 auto' : '2 1 400px', maxWidth: '100%', minWidth: 0 }}>
           {settingsOpen ? (
-            !isMobile && <SettingsPane />
+            !isMobile && <SettingsPane volvoSignIn={volvoSignIn} dismissVolvoSignIn={dismissVolvoSignIn} />
           ) : (
             <>
               {/* Show price area toggle only when no supplier is selected */}
@@ -168,7 +188,7 @@ const AppContent: React.FC = () => {
         <PullToRefresh onRefresh={refresh} disabled={!isMobile || mobileSettingsOpen}>
           {mainContent}
         </PullToRefresh>
-        {mobileSettingsOpen && <SettingsPane />}
+        {mobileSettingsOpen && <SettingsPane volvoSignIn={volvoSignIn} dismissVolvoSignIn={dismissVolvoSignIn} />}
         <SyncLinkHandler />
       </ErrorBoundary>
     </FluentProvider>

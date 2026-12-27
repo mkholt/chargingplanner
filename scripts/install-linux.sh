@@ -125,7 +125,7 @@ fi
 cat > "$stage/new.service" <<UNIT
 $marker
 [Unit]
-Description=EV Charging Planner (web and Škoda proxy)
+Description=EV Charging Planner (web and vehicle proxy)
 Wants=network-online.target
 After=network-online.target
 
@@ -139,6 +139,7 @@ Restart=on-failure
 RestartSec=5
 TimeoutStartSec=20
 DynamicUser=yes
+StateDirectory=chargingplanner
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes

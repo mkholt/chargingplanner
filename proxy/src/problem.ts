@@ -4,6 +4,9 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { UpstreamResult } from '@proxy/upstream';
 
 export type ProblemType =
+  | 'invalid-origin'
+  | 'volvo-sign-in-required'
+  | 'volvo-vehicle-unavailable'
   | 'invalid-request'
   | 'unauthorized'
   | 'vin-not-allowed'

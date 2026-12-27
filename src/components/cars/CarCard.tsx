@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { SkodaLinkSection, SkodaLinkStatusText } from '@/components/skoda';
 import { SelectableCard } from '@/components/ui';
+import { VolvoLinkSection } from '@/components/volvo';
 import { type Car, useCars } from '@/contexts';
 import { DEFAULT_TARGET_PERCENT } from '@/utils/constants';
 
@@ -61,7 +62,8 @@ export const CarCard: React.FC<Props> = ({
         onCancel={() => setFormState(null)}
         saveLabel={t('common.save')}
       >
-        <SkodaLinkSection car={car} />
+        {!car.volvoVin && <SkodaLinkSection car={car} />}
+        {!car.skoda && <VolvoLinkSection car={car} />}
       </CarForm>
     );
   }
@@ -81,6 +83,7 @@ export const CarCard: React.FC<Props> = ({
           {car.name}
         </Text>
         <SkodaLinkStatusText car={car} />
+        {car.volvoVin && <Text size={200}>{t('volvo.linkedLabel')}</Text>}
       </div>
       <Text size={200} style={{ color: tokens.colorNeutralForeground3 }}>
         {car.batterySize} kWh · {car.maxPower} kW

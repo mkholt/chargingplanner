@@ -12,8 +12,9 @@ import { tokenRoutes, vehicleRoutes } from '@proxy/routes';
 import { maskVin } from '@proxy/schemas';
 import { createTokenService } from '@proxy/tokens';
 import { createSkodaClient, UpstreamUnavailableError } from '@proxy/upstream';
+import { volvoRoutes } from '@proxy/volvo/routes';
 
-import { CAPABILITIES_PATH } from '../../shared/vehicleRoutes';
+import { CAPABILITIES_PATH, VOLVO_PATH } from '../../shared/vehicleRoutes';
 
 /** No includeSubDomains: the proxy is served on the app's domain, which may have other sites on subdomains. */
 const HSTS = 'max-age=31536000';
@@ -50,7 +51,14 @@ export const createApp = ({ config, logger }: { config: ProxyConfig; logger: Log
     c.header('Cache-Control', 'no-store');
   });
 
-  app.get(CAPABILITIES_PATH, (c) => c.json({ providers: ['skoda'] }));
+  app.get(CAPABILITIES_PATH, (c) => {
+    const providers = config.volvo ? ['skoda', 'volvo'] : ['skoda'];
+    return c.json({ providers, ...(config.volvo?.preview && { volvoPreview: true }) });
+  });
+  if (config.volvo) {
+    if (!config.stateDbPath) throw new Error('Volvo requires an application state database');
+    app.route(VOLVO_PATH, volvoRoutes(config.volvo, config.stateDbPath, config));
+  }
   app.get('/healthz', (c) => c.json({ status: 'ok' }));
   app.route('/v1/tokens', tokenRoutes({ tokens, skoda }));
   app.route('/v1/vehicles', vehicleRoutes({ tokens, skoda, cacheTtlSeconds: config.cacheTtlSeconds }));
