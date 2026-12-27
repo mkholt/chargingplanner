@@ -34,9 +34,9 @@ export function useSyncImport() {
     const result = mergeCars(cars, selectedCars, () => '');
     const pending: PendingAccess[] = [];
 
-    result.added.forEach(({ name, batterySize, maxPower, skoda }) => {
+    result.added.forEach(({ name, batterySize, maxPower, defaultTargetPercent, skoda }) => {
       const link = skoda && { vin: skoda.vin, expiresAt: skoda.expiresAt, proxyUrl: skoda.proxyUrl };
-      const car = addCar({ name, batterySize, maxPower, skoda: link });
+      const car = addCar({ name, batterySize, maxPower, defaultTargetPercent, skoda: link });
       if (link && skoda.sealedToken) pending.push({ carId: car.id, link, sealedToken: skoda.sealedToken });
     });
 

@@ -23,6 +23,7 @@ export type Car = {
   name: string;
   batterySize: number;
   maxPower: number;
+  defaultTargetPercent?: number;
   skoda?: SkodaLink;
 };
 

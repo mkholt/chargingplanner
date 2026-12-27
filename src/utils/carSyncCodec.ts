@@ -1,7 +1,7 @@
 import { type Car, type PriceSettings } from '@/contexts';
 import type { Product } from '@/data';
 
-import { VIN_PATTERN } from './constants';
+import { isValidTargetPercent, VIN_PATTERN } from './constants';
 
 // =============================================================================
 // Types
@@ -177,7 +177,7 @@ function validateCar(car: unknown, index: number): SyncCar {
     throw new Error(`Invalid car at index ${index}: expected object`);
   }
 
-  const { name, batterySize, maxPower, skoda } = car as Record<string, unknown>;
+  const { name, batterySize, maxPower, defaultTargetPercent, skoda } = car as Record<string, unknown>;
 
   if (typeof name !== 'string' || !name.trim()) {
     throw new Error(`Invalid car name at index ${index}`);
@@ -189,11 +189,16 @@ function validateCar(car: unknown, index: number): SyncCar {
     throw new Error(`Invalid max power at index ${index}`);
   }
 
+  if (defaultTargetPercent !== undefined && !isValidTargetPercent(defaultTargetPercent)) {
+    throw new Error(`Invalid default target charge at index ${index}`);
+  }
+
   const result: SyncCar = {
     name: name.trim(),
     batterySize,
     maxPower,
   };
+  if (defaultTargetPercent !== undefined) result.defaultTargetPercent = defaultTargetPercent;
   const link = validateSkodaLink(skoda, index);
   if (link) result.skoda = link;
   return result;
@@ -356,8 +361,8 @@ function validateSyncData(data: unknown): SyncData {
 // Encoding
 // =============================================================================
 
-function toSyncCar({ id, name, batterySize, maxPower, skoda }: Car, skodaAccess: SkodaAccessExport): SyncCar {
-  const car: SyncCar = { name, batterySize, maxPower };
+function toSyncCar({ id, name, batterySize, maxPower, defaultTargetPercent, skoda }: Car, skodaAccess: SkodaAccessExport): SyncCar {
+  const car: SyncCar = { name, batterySize, maxPower, defaultTargetPercent };
   // Tokens are never taken from the car profile: access is only exported sealed, when passed in explicitly
   if (skoda) {
     car.skoda = { vin: skoda.vin, expiresAt: skoda.expiresAt, proxyUrl: skoda.proxyUrl };

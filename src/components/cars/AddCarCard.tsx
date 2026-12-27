@@ -9,7 +9,7 @@ import { useCars, useSkodaProxy } from '@/contexts';
 
 import { AddSkodaCarForm } from './AddSkodaCarForm';
 import { CarForm } from './CarForm';
-import { type CarFormState, DEFAULT_CAR_FORM, isCarFormValid } from './carFormState';
+import { type CarFormState, DEFAULT_CAR_FORM, isCarFormValid, toCarProfile } from './carFormState';
 
 type AddCarCardButtonProps = {
   icon: React.ReactNode;
@@ -46,11 +46,7 @@ export const AddCarCard: React.FC = () => {
 
   const handleSave = () => {
     if (!formState || !isCarFormValid(formState)) return;
-    const newCar = addCar({
-      name: formState.name.trim(),
-      batterySize: formState.batterySize,
-      maxPower: formState.maxPower,
-    });
+    const newCar = addCar(toCarProfile(formState));
     setSelectedCarId(newCar.id);
     setFormState(null);
   };

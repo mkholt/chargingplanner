@@ -14,7 +14,7 @@ describe('encodeSyncData / decodeSyncData', () => {
   describe('round-trip encoding/decoding', () => {
     it('preserves car data through encoding and decoding', async () => {
       const cars: Car[] = [
-        { id: '1', name: 'Tesla Model 3', batterySize: 60, maxPower: 11 },
+        { id: '1', name: 'Tesla Model 3', batterySize: 60, maxPower: 11, defaultTargetPercent: 90 },
         { id: '2', name: 'VW ID.4', batterySize: 77, maxPower: 11 },
       ];
 
@@ -22,7 +22,7 @@ describe('encodeSyncData / decodeSyncData', () => {
       const decoded = await decodeSyncData(encoded);
 
       expect(decoded.cars).toHaveLength(2);
-      expect(decoded.cars[0]).toEqual({ name: 'Tesla Model 3', batterySize: 60, maxPower: 11 });
+      expect(decoded.cars[0]).toEqual({ name: 'Tesla Model 3', batterySize: 60, maxPower: 11, defaultTargetPercent: 90 });
       expect(decoded.cars[1]).toEqual({ name: 'VW ID.4', batterySize: 77, maxPower: 11 });
     });
 
@@ -92,6 +92,11 @@ describe('encodeSyncData / decodeSyncData', () => {
       // Valid base64 but not valid deflate data
       const invalidData = 'aGVsbG8gd29ybGQ'; // "hello world" in base64
       await expect(decodeSyncData(invalidData)).rejects.toThrow();
+    });
+
+    it.each([0, 101, 80.5])('rejects an invalid default target of %s', async (defaultTargetPercent) => {
+      const encoded = await encodeSyncData([{ id: '1', name: 'Test', batterySize: 50, maxPower: 7, defaultTargetPercent }]);
+      await expect(decodeSyncData(encoded)).rejects.toThrow('Invalid default target charge');
     });
 
     it('throws error for invalid car object structure', async () => {

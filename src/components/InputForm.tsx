@@ -30,6 +30,7 @@ import {
   roundToNext15Minutes,
   toDateTimeLocalString,
 } from '@/utils';
+import { DEFAULT_TARGET_PERCENT } from '@/utils/constants';
 
 type Props = {
   selectedCar: Car | null;
@@ -109,8 +110,14 @@ export const InputForm: React.FC<Props> = ({
   if (prefill === null && latestPrefill !== null) setPrefill(latestPrefill);
   const [startOverride, setStartOverride] = useState<number | null>(null);
   const [endOverride, setEndOverride] = useState<number | null>(null);
+  const defaultTarget = selectedCar?.defaultTargetPercent ?? DEFAULT_TARGET_PERCENT;
+  const [previousDefaultTarget, setPreviousDefaultTarget] = useState(defaultTarget);
+  if (previousDefaultTarget !== defaultTarget) {
+    setPreviousDefaultTarget(defaultTarget);
+    setEndOverride(null);
+  }
   // Without a known charge limit, the default target stays above the car's current charge
-  const defaultEnd = Math.min(Math.max(80, (prefill?.startPercent ?? 0) + 1), 100);
+  const defaultEnd = Math.min(Math.max(defaultTarget, (prefill?.startPercent ?? 0) + 1), 100);
   const endPercent = Math.max(endOverride ?? prefill?.endPercent ?? defaultEnd, 1);
   const proposedStart = startOverride ?? prefill?.startPercent ?? 20;
   // An applied reading can already be at or above the actual limit or the planned target.
@@ -157,13 +164,13 @@ export const InputForm: React.FC<Props> = ({
   };
   const triggerSubmit = (overrides: Parameters<typeof makeInput>[0]) => debouncedSubmit(makeInput(overrides));
 
-  // Calculate on mount and when a Škoda prefill is first loaded or explicitly applied.
-  // Drop pending edits before a new prefill takes effect or the user switches cars.
+  // Calculate on mount and when the profile default or the applied Škoda prefill changes.
+  // Drop pending submissions before a new default/prefill takes effect or the user switches cars.
   useEffect(() => {
     onSubmit(makeInput());
     return debouncedSubmit.cancel;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefill]);
+  }, [prefill, defaultTarget]);
 
   // Field update handlers that also trigger debounced submit
   const updateStartPercent = (value: number) => {
@@ -276,7 +283,7 @@ export const InputForm: React.FC<Props> = ({
               <BatteryPercentageSlider
                 value={endPercent}
                 onChange={updateEndPercent}
-                snapPoint={80}
+                snapPoint={defaultTarget}
                 showStepButtons={isMobile}
                 data-testid="end-percent-input"
               />

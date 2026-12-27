@@ -5,6 +5,11 @@ export const MS_PER_DAY = 24 * MS_PER_HOUR;
 
 // UI constants
 export const DEBOUNCE_MS = 300;
+export const DEFAULT_TARGET_PERCENT = 80;
+
+export function isValidTargetPercent(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 100;
+}
 
 // Query cache timing constants
 export const QUERY_TIMING = {
