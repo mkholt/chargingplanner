@@ -12,7 +12,8 @@ concurrency:
 jobs:
   build:
     name: Build and test
-    runs-on: ubuntu-latest
+    # Playwright 1.57 cannot install Chromium dependencies on Ubuntu 26.04.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 
@@ -67,3 +68,10 @@ jobs:
           name: dist
           path: dist
           retention-days: 14
+
+      - name: Test combined Linux release
+        run: |
+          bash -n scripts/install-linux.sh
+          npm run proxy:build --ignore-scripts
+          scripts/package-linux.sh
+          scripts/test-linux-package.sh

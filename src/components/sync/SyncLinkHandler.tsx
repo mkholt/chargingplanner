@@ -1,88 +1,58 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect } from 'react';
 
-import { CarImportResultDialog, ImportPreviewDialog } from '@/components/sync';
-import { useCars, usePriceSettings } from '@/contexts';
-import { mergeCars, parseShareableUrl, type MergeResult, type SyncData } from '@/utils';
+import { Button, Dialog, DialogActions, DialogBody, DialogContent, DialogSurface, DialogTitle } from '@fluentui/react-components';
+import { useTranslation } from 'react-i18next';
 
-export const SyncLinkHandler: React.FC = () => {
-  const { cars, addCar } = useCars();
-  const { applySettings } = usePriceSettings();
+import { HostedShareCodeDialog } from './HostedShareCodeDialog';
+import { SyncImportFlow } from './SyncImportFlow';
+import { useSyncInput } from './useSyncInput';
 
-  const [dataToImport, setDataToImport] = useState<SyncData | null>(null);
+/** Import a link opened from a phone's camera, on load or in an already open tab. */
+export function SyncLinkHandler() {
+  const { t } = useTranslation();
+  const { accept, reset, preview, lockedShare, error, pending, open } = useSyncInput();
 
-  // Check URL hash for sync data on mount (async due to compression)
   useEffect(() => {
-    async function checkUrl() {
-      const hash = window.location.hash;
-      if (!hash.startsWith('#sync=')) return;
-
-      const parsed = await parseShareableUrl(window.location.href);
-      if (parsed && (parsed.cars.length > 0 || parsed.settings)) {
-        // Clear the hash from URL without triggering a reload
-        window.history.replaceState(null, '', window.location.pathname);
-        setDataToImport(parsed);
-      }
-    }
-
-    checkUrl();
-  }, []);
-  const [importResult, setImportResult] = useState<MergeResult | null>(null);
-
-  const handleConfirmImport = (selectedCarIndices: number[], importSettings: boolean) => {
-    if (!dataToImport) return;
-
-    // Filter cars by selected indices
-    const selectedCars = selectedCarIndices.map(i => dataToImport.cars[i]);
-
-    // Generate IDs for new cars
-    const generateId = () => Math.random().toString(36).slice(2);
-
-    // Merge cars
-    const result = mergeCars(cars, selectedCars, generateId);
-
-    // Add new cars
-    result.added.forEach(car => {
-      addCar({ name: car.name, batterySize: car.batterySize, maxPower: car.maxPower });
-    });
-
-    // Apply settings if requested (sync data contains full cached objects)
-    if (importSettings && dataToImport.settings) {
-      applySettings(dataToImport.settings);
-    }
-
-    setImportResult(result);
-    setDataToImport(null);
-  };
-
-  const handleClosePreview = () => {
-    setDataToImport(null);
-  };
-
-  const handleCloseResult = () => {
-    setImportResult(null);
-  };
-
-  // Memoize existing car names for duplicate detection
-  const existingCarNames = useMemo(
-    () => new Set(cars.map(c => c.name.toLowerCase().trim())),
-    [cars]
-  );
+    let disposed = false;
+    const importFromHash = () => {
+      if (disposed || !/^#(?:sync|share)=/.test(window.location.hash)) return;
+      const url = window.location.href;
+      // Remove secrets from the address bar before opening the export.
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      accept(url);
+    };
+    // Let StrictMode clean up its first effect before consuming the fragment.
+    queueMicrotask(importFromHash);
+    window.addEventListener('hashchange', importFromHash);
+    return () => {
+      disposed = true;
+      window.removeEventListener('hashchange', importFromHash);
+    };
+  }, [accept]);
 
   return (
     <>
-      <ImportPreviewDialog
-        open={dataToImport !== null}
-        onClose={handleClosePreview}
-        onConfirm={handleConfirmImport}
-        syncData={dataToImport}
-        existingCarNames={existingCarNames}
-      />
-
-      <CarImportResultDialog
-        open={importResult !== null}
-        onClose={handleCloseResult}
-        result={importResult}
-      />
+      {lockedShare && (
+        <HostedShareCodeDialog
+          key={lockedShare.id}
+          error={error ? t(`sync.${error}`) : null}
+          pending={pending}
+          onSubmit={code => void open(lockedShare, code)}
+          onClose={reset}
+        />
+      )}
+      {error && !lockedShare && (
+        <Dialog open onOpenChange={(_, data) => !data.open && reset()}>
+          <DialogSurface>
+            <DialogBody>
+              <DialogTitle>{t('sync.import')}</DialogTitle>
+              <DialogContent>{t(`sync.${error}`)}</DialogContent>
+              <DialogActions><Button onClick={reset}>{t('common.close')}</Button></DialogActions>
+            </DialogBody>
+          </DialogSurface>
+        </Dialog>
+      )}
+      <SyncImportFlow data={preview?.data ?? null} exportCode={preview?.exportCode} onDone={reset} />
     </>
   );
-};
+}

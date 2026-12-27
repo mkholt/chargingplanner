@@ -5,6 +5,11 @@ export const MS_PER_DAY = 24 * MS_PER_HOUR;
 
 // UI constants
 export const DEBOUNCE_MS = 300;
+export const DEFAULT_TARGET_PERCENT = 80;
+
+export function isValidTargetPercent(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 100;
+}
 
 // Query cache timing constants
 export const QUERY_TIMING = {
@@ -17,6 +22,11 @@ export const QUERY_TIMING = {
   static: {
     staleTime: MS_PER_DAY,
     gcTime: MS_PER_DAY * 7,
+  },
+  /** Live vehicle data from the Škoda proxy: fresh for 1 minute, never persisted */
+  skoda: {
+    staleTime: MS_PER_MINUTE,
+    gcTime: 5 * MS_PER_MINUTE,
   },
 } as const;
 
@@ -44,4 +54,9 @@ export const LS_KEYS = {
   DEFAULT_EARLIEST: 'ev-default-earliest',
   DEFAULT_LATEST: 'ev-default-latest',
   QUERY_CACHE: 'ev-price-query-cache',
+  SKODA_VAULT: 'ev-skoda-vault',
+  VOLVO_PREVIEW: 'ev-volvo-preview',
 } as const;
+
+/** ISO 3779 VIN: 17 characters, letters I, O and Q are never used (same rule as the Škoda proxy) */
+export const VIN_PATTERN = /^[A-HJ-NPR-Z0-9]{17}$/;

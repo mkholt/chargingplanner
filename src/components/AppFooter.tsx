@@ -14,7 +14,7 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import { Bot16Regular, Dismiss24Regular } from '@fluentui/react-icons';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 
 import { Stack } from '@/components/ui';
 import { usePricesQuery } from '@/hooks';
@@ -43,6 +43,7 @@ export const AppFooter: React.FC = () => {
             <Link
               as="button"
               style={{ fontSize: 12, color: tokens.colorNeutralForeground3 }}
+              data-testid="about-button"
             >
               {t('about.about')}
             </Link>
@@ -73,11 +74,13 @@ export const AppFooter: React.FC = () => {
                       {t('about.builtWith')}
                     </Text>
                     <Text>
-                      {t('about.builtWithDescription')}{' '}
-                      <Link href="https://claude.ai" target="_blank" rel="noopener noreferrer">
-                        {t('about.builtWithClaude')}
-                      </Link>
-                      {t('about.builtWithSuffix')}
+                      <Trans
+                        i18nKey="about.builtWithDescription"
+                        components={{
+                          claude: <Link href="https://claude.ai" target="_blank" rel="noopener noreferrer" />,
+                          codex: <Link href="https://openai.com/codex/" target="_blank" rel="noopener noreferrer" />,
+                        }}
+                      />
                     </Text>
                   </div>
 
@@ -121,6 +124,8 @@ export const AppFooter: React.FC = () => {
                     style={{ color: tokens.colorNeutralForeground3, marginTop: tokens.spacingHorizontalS }}
                   >
                     © {new Date().getFullYear()} Morten Holt
+                    {' · '}
+                    <span data-testid="app-version">{t('about.version', { version: __APP_VERSION__ })}</span>
                   </Text>
                 </Stack>
               </DialogContent>

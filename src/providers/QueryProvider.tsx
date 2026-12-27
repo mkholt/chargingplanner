@@ -1,8 +1,10 @@
-import { QueryClient } from '@tanstack/react-query';
+import { defaultShouldDehydrateQuery, QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import type { ReactNode } from 'react';
 
+import { vehicleCapabilitiesQueryKey, type VehicleProxyCapabilities } from '@/api';
+import { skodaQueryKeys, volvoQueryKeys } from '@/hooks';
 import { LS_KEYS, QUERY_TIMING } from '@/utils';
 
 const queryClient = new QueryClient({
@@ -44,6 +46,14 @@ export const QueryProvider: React.FC<Props> = ({ children }) => (
     persistOptions={{
       persister,
       maxAge: QUERY_TIMING.prices.staleTime,
+      dehydrateOptions: {
+        // Keep private vehicle data in memory and rediscover Volvo visibility on each load.
+        shouldDehydrateQuery: query =>
+          defaultShouldDehydrateQuery(query) && query.queryKey[0] !== skodaQueryKeys.all[0]
+          && query.queryKey[0] !== volvoQueryKeys.all[0]
+          && !(query.queryKey[0] === vehicleCapabilitiesQueryKey[0]
+            && (query.state.data as VehicleProxyCapabilities | null)?.providers.includes('volvo')),
+      },
     }}
   >
     {children}

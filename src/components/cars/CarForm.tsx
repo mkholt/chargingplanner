@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useIsMobile } from '@/hooks';
 import { CHARGING_POWER_OPTIONS } from '@/utils';
+import { isValidTargetPercent } from '@/utils/constants';
 
 import type { CarFormState } from './carFormState';
 
@@ -28,6 +29,10 @@ type Props = {
   onCancel: () => void;
   saveLabel: string;
   autoFocus?: boolean;
+  /** Disables saving, e.g. while a save is running */
+  saving?: boolean;
+  /** Extra content between the fields and the buttons */
+  children?: React.ReactNode;
 };
 
 /** Shared form layout for editing and adding cars */
@@ -38,9 +43,12 @@ export const CarForm: React.FC<Props> = ({
   onCancel,
   saveLabel,
   autoFocus,
+  saving = false,
+  children,
 }) => {
   const { t } = useTranslation();
   const isMobile = useIsMobile();
+  const validTarget = isValidTargetPercent(Number(state.defaultTargetPercent));
 
   return (
     <Card
@@ -99,6 +107,22 @@ export const CarForm: React.FC<Props> = ({
           </Combobox>
         </Field>
       </div>
+      <Field
+        label={t('cars.defaultTargetPercent')}
+        validationState={validTarget ? 'none' : 'error'}
+        validationMessage={validTarget ? undefined : t('cars.invalidTargetPercent')}
+      >
+        <Input
+          type="number"
+          min={1}
+          max={100}
+          step={1}
+          value={state.defaultTargetPercent}
+          onChange={(_e, d) => onChange({ ...state, defaultTargetPercent: d.value })}
+          data-testid="car-default-target-input"
+        />
+      </Field>
+      {children}
       <div style={{ display: 'flex', gap: tokens.spacingHorizontalS, justifyContent: 'flex-end', marginTop: tokens.spacingHorizontalXS }}>
         <Button
           appearance="subtle"
@@ -112,6 +136,7 @@ export const CarForm: React.FC<Props> = ({
           appearance="primary"
           icon={<Checkmark20Regular />}
           onClick={onSave}
+          disabled={saving || !validTarget}
           aria-label={saveLabel}
           data-testid="save-car-button"
         >

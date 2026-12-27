@@ -1,9 +1,12 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 
 import {
   Button,
   Card,
   Divider,
+  MessageBar,
+  MessageBarActions,
+  MessageBarBody,
   Tab,
   TabList,
   Text,
@@ -19,7 +22,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { SyncPanel } from '@/components/sync';
-import { type SettingsTab, usePriceSettings, useSettingsUI } from '@/contexts';
+import { type SettingsTab, usePriceSettings, useSettingsUI, useVehicleProxy } from '@/contexts';
 import { useIsMobile } from '@/hooks';
 
 import { AggregationSection } from './AggregationSection';
@@ -27,19 +30,42 @@ import { AppSettingsSection } from './AppSettingsSection';
 import { CarsSection } from './CarsSection';
 import { CompanySection } from './CompanySection';
 import { SupplierSection } from './SupplierSection';
+import { VehicleConnectionsSection } from './VehicleConnectionsSection';
 
-export const SettingsPane: React.FC = () => {
+const settingsTabs = [
+  { value: 'cars', icon: <VehicleCar20Regular /> },
+  { value: 'electricity', icon: <Flash20Regular /> },
+  { value: 'sync', icon: <Share20Regular /> },
+  { value: 'app', icon: <Settings20Regular /> },
+] as const;
+
+export const SettingsPane: React.FC<{
+  volvoSignIn?: 'connected' | 'failed' | null;
+  dismissVolvoSignIn?: () => void;
+}> = ({ volvoSignIn, dismissVolvoSignIn }) => {
   const { t } = useTranslation();
   const { activeTab, setActiveTab, closeSettings } = useSettingsUI();
   const { clearAll: clearPriceSettings, refetchIfStale } = usePriceSettings();
+  const { capabilities } = useVehicleProxy();
   const isMobile = useIsMobile();
-  const paneRef = useRef<HTMLDivElement>(null);
+  const tabContainerRef = useRef<HTMLDivElement>(null);
+  const fullTabListRef = useRef<HTMLDivElement>(null);
+  const [labelsFit, setLabelsFit] = useState(false);
 
-  // Scroll into view on mobile when pane mounts
-  useEffect(() => {
-    if (isMobile && paneRef.current) {
-      paneRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+  useLayoutEffect(() => {
+    const container = tabContainerRef.current;
+    const fullTabList = fullTabListRef.current;
+    if (!isMobile || !container || !fullTabList) return;
+
+    const measure = () => {
+      setLabelsFit(fullTabList.getBoundingClientRect().width <= container.getBoundingClientRect().width);
+    };
+    measure();
+    // Watch both widths so changes to the viewport, language, or font are picked up.
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    observer.observe(fullTabList);
+    return () => observer.disconnect();
   }, [isMobile]);
 
   const handleTabSelect = (_: unknown, data: { value: unknown }) => {
@@ -53,7 +79,6 @@ export const SettingsPane: React.FC = () => {
 
   return (
     <Card
-      ref={paneRef}
       data-testid="settings-pane"
       style={{
         padding: tokens.spacingHorizontalL,
@@ -61,6 +86,7 @@ export const SettingsPane: React.FC = () => {
         border: `1px solid ${tokens.colorNeutralStroke1}`,
         overflow: 'hidden',
         minWidth: 0,
+        ...(isMobile && { position: 'fixed', inset: 0, overflowY: 'auto', border: 0, borderRadius: 0 }),
       }}
     >
       {/* Header with title and Done button */}
@@ -79,32 +105,41 @@ export const SettingsPane: React.FC = () => {
           appearance="subtle"
           icon={<Dismiss20Regular />}
           onClick={closeSettings}
+          autoFocus={isMobile}
           data-testid="done-button"
         >
           {t('settings.closeButton')}
         </Button>
       </div>
 
+      {volvoSignIn && (
+        <MessageBar intent={volvoSignIn === 'connected' ? 'success' : 'error'} style={{ marginBottom: tokens.spacingVerticalM }}>
+          <MessageBarBody>{t(volvoSignIn === 'connected' ? 'volvo.chooseAfterSignIn' : 'volvo.signInFailed')}</MessageBarBody>
+          <MessageBarActions containerAction={<Button appearance="transparent" icon={<Dismiss20Regular />}
+            aria-label={t('common.close')} onClick={dismissVolvoSignIn} />} />
+        </MessageBar>
+      )}
+
       {/* Tab navigation */}
-      <TabList
-        selectedValue={activeTab}
-        onTabSelect={handleTabSelect}
-        size={isMobile ? 'small' : 'medium'}
-        style={{ marginBottom: tokens.spacingHorizontalL }}
-      >
-        <Tab value="cars" icon={<VehicleCar20Regular />} data-testid="tab-cars">
-          {(!isMobile || activeTab === 'cars') && t('settings.tabs.cars')}
-        </Tab>
-        <Tab value="electricity" icon={<Flash20Regular />} data-testid="tab-electricity">
-          {(!isMobile || activeTab === 'electricity') && t('settings.tabs.electricity')}
-        </Tab>
-        <Tab value="sync" icon={<Share20Regular />} data-testid="tab-sync">
-          {(!isMobile || activeTab === 'sync') && t('settings.tabs.sync')}
-        </Tab>
-        <Tab value="app" icon={<Settings20Regular />} data-testid="tab-app">
-          {(!isMobile || activeTab === 'app') && t('settings.tabs.app')}
-        </Tab>
-      </TabList>
+      <div ref={tabContainerRef} style={{ position: 'relative', marginBottom: tokens.spacingHorizontalL }}>
+        {isMobile && (
+          // Measure the fully labeled row without affecting layout or keyboard navigation.
+          <div inert aria-hidden="true" style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden', visibility: 'hidden' }}>
+            <TabList ref={fullTabListRef} size="small" selectedValue={activeTab} style={{ width: 'max-content' }}>
+              {settingsTabs.map(({ value, icon }) => (
+                <Tab key={value} value={value} icon={icon}>{t(`settings.tabs.${value}`)}</Tab>
+              ))}
+            </TabList>
+          </div>
+        )}
+        <TabList selectedValue={activeTab} onTabSelect={handleTabSelect} size={isMobile ? 'small' : 'medium'}>
+          {settingsTabs.map(({ value, icon }) => (
+            <Tab key={value} value={value} icon={icon} aria-label={t(`settings.tabs.${value}`)} data-testid={`tab-${value}`}>
+              {(!isMobile || labelsFit || activeTab === value) && t(`settings.tabs.${value}`)}
+            </Tab>
+          ))}
+        </TabList>
+      </div>
 
       {/* Tab content */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: tokens.spacingHorizontalL }}>
@@ -124,7 +159,17 @@ export const SettingsPane: React.FC = () => {
 
         {activeTab === 'sync' && <SyncPanel />}
 
-        {activeTab === 'app' && <AppSettingsSection />}
+        {activeTab === 'app' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: tokens.spacingHorizontalXL }}>
+            <AppSettingsSection />
+            {!!capabilities?.providers.length && (
+              <>
+                <Divider />
+                <VehicleConnectionsSection />
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Footer with Clear Settings button (only on electricity tab) */}

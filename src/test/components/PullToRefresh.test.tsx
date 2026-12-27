@@ -75,7 +75,7 @@ describe('PullToRefresh', () => {
   });
 
   describe('indicator text', () => {
-    it('contains pull to update prices text in indicator', () => {
+    it('contains pull to refresh text in indicator', () => {
       renderWithFluent(
         <PullToRefresh onRefresh={mockOnRefresh}>
           <div>Content</div>
@@ -83,7 +83,7 @@ describe('PullToRefresh', () => {
       );
 
       // The text exists in DOM but is hidden via opacity
-      expect(screen.getByText('Pull to update prices')).toBeTruthy();
+      expect(screen.getByText('Pull to refresh')).toBeTruthy();
     });
   });
 

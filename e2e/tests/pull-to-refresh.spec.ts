@@ -72,7 +72,7 @@ test.describe('Pull to Refresh - Mobile specific', () => {
 
     // On mobile, the pull indicator text should exist in the DOM
     // (visible via opacity when user pulls)
-    const indicatorText = page.getByText('Pull to update prices');
+    const indicatorText = page.getByText('Pull to refresh');
     await expect(indicatorText).toBeAttached();
   });
 });
@@ -98,7 +98,7 @@ test.describe('Pull to Refresh - Desktop behavior', () => {
     expect(indicatorOpacity).toBeLessThan(0.01);
 
     // Indicator text exists but is hidden
-    const indicatorText = page.getByText('Pull to update prices');
+    const indicatorText = page.getByText('Pull to refresh');
     await expect(indicatorText).toBeAttached();
   });
 });
