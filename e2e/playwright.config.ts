@@ -1,4 +1,11 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { defineConfig, devices } from '@playwright/test';
+
+// The HTML reporter and test runner resolve their output paths independently.
+// Use absolute paths so both outputs match the CI artifact upload paths.
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export const E2E_PORT = 5174;
 export const E2E_BASE_URL = `http://localhost:${E2E_PORT}`;
@@ -9,7 +16,11 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 2 : 4, // Use more workers locally
-  reporter: 'html',
+  reporter: [
+    ['list'],
+    ['html', { outputFolder: path.join(repoRoot, 'playwright-report'), open: 'never' }],
+  ],
+  outputDir: path.join(repoRoot, 'test-results'),
   timeout: 30000, // 30 seconds per test (reduced from 60)
   use: {
     baseURL: E2E_BASE_URL,

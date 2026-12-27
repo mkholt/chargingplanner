@@ -74,11 +74,24 @@ it('shows a throttled cache entry without silently applying it', async () => {
 
 it('offers reconnection after Volvo access expires', async () => {
   seed(connectedCar);
-  server.use(http.get(ENERGY, () => new HttpResponse(null, { status: 401 })));
+  server.use(http.get(ENERGY, () => HttpResponse.json({ reading: { batteryPercent: 57 } })));
   render(<AppSettingsProvider><App /></AppSettingsProvider>, { wrapper: createQueryWrapper() });
-  fireEvent.click(await screen.findByRole('button', { name: 'Sign in again to read Volvo data' }));
-  expect(await screen.findByTestId('volvo-sign-in')).toBeTruthy();
+  expect((await screen.findByTestId('volvo-vehicle-summary')).textContent).toContain('57%');
+
+  server.use(
+    http.get(ENERGY, () => new HttpResponse(null, { status: 401 })),
+    http.get(`${API}/session`, () => HttpResponse.json({ connectionId: null })),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+  // The planner remounts when the session changes. Find the live button after refresh settles.
+  await waitFor(() => expect(screen.getByTestId('header-refresh-button').getAttribute('aria-busy')).toBe('false'));
+  const getReconnect = () => within(screen.getByTestId('volvo-vehicle-status'))
+    .getByRole('button', { name: 'Sign in again to read Volvo data' });
+  await waitFor(() => expect(getReconnect()).toBeTruthy());
   expect(screen.queryByTestId('volvo-vehicle-summary')).toBeNull();
+  fireEvent.click(getReconnect());
+  expect(await screen.findByTestId('volvo-sign-in')).toBeTruthy();
 });
 
 it('returns to the Cars tab after sign-in and lets the owner add an accessible VIN', async () => {
