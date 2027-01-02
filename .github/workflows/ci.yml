@@ -71,7 +71,7 @@ jobs:
 
       - name: Test combined Linux release
         run: |
-          bash -n scripts/install-linux.sh
+          bash scripts/test-linux-installer.sh
           npm run proxy:build --ignore-scripts
           scripts/package-linux.sh
           scripts/test-linux-package.sh

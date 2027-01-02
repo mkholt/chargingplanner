@@ -26,7 +26,7 @@ A React application that helps users find the cheapest time window to charge the
 
 ## Install on Linux
 
-The combined GitHub release serves the web app and Škoda proxy on a single port. The separately downloadable installer fetches the latest stable release and manages the systemd service while preserving your settings and token keys. See the [Linux installation and upgrade guide](docs/linux-deployment.md).
+The combined GitHub release serves the web app and Škoda proxy on a single port. The separately downloadable installer fetches the latest stable release by default (or the latest prerelease with `--prerelease`) and manages the systemd service while preserving your settings and token keys. See the [Linux installation and upgrade guide](docs/linux-deployment.md).
 
 ### Sharing between devices
 
