@@ -15,7 +15,15 @@ curl -fL -o install-linux.sh \
 sudo bash install-linux.sh
 ```
 
-These assets are available starting with the first stable release that includes the combined build. The installer resolves the latest stable release on every run, verifies its archive against the release's SHA-256 checksum, and stages it under `/opt/chargingplanner/releases/`. It switches `/opt/chargingplanner/current` to the staged release, updates the managed `chargingplanner.service` unit, and starts and enables it. If the new service fails to start, the installer restores the previous release and unit (if present). Old release directories are kept for recovery; you can delete unused ones after verifying the upgrade, but keep the release pointed to by `current`.
+These assets are available starting with the first stable release that includes the combined build. By default the installer selects the latest stable release. To install or update to the most recently published GitHub prerelease instead, use a current copy of the installer (also available as a release asset on prereleases that ship this feature):
+
+```bash
+sudo bash install-linux.sh --prerelease
+```
+
+If no published prerelease exists, the command stops rather than installing a stable release. The choice applies only to that run: pass `--prerelease` again for prerelease updates, or omit it to install the latest stable release.
+
+The installer verifies the selected archive against the release's SHA-256 checksum, and stages it under `/opt/chargingplanner/releases/`. It switches `/opt/chargingplanner/current` to the staged release, updates the managed `chargingplanner.service` unit, and starts and enables it. If the new service fails to start, the installer restores the previous release and unit (if present). Old release directories are kept for recovery; you can delete unused ones after verifying the upgrade, but keep the release pointed to by `current`.
 
 To update, download and review the current installer and run it again. It does not overwrite `/etc/chargingplanner/env`, `/etc/chargingplanner/token-secrets`, or systemd drop-ins. Use `sudo systemctl edit chargingplanner` for overrides instead of editing the managed unit. Keep a secure backup of the token secrets: losing them invalidates existing vehicle links.
 

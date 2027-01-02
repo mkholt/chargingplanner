@@ -1,9 +1,5 @@
 #!/usr/bin/env bash
-# Install or update the latest stable combined Charging Planner release on a systemd host.
-set -euo pipefail
-export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-umask 022
-
+# Install or update the combined Charging Planner release on a systemd host.
 repo=mkholt/chargingplanner
 archive=chargecalculator-linux.tar.gz
 app_dir=/opt/chargingplanner
@@ -14,7 +10,73 @@ marker='# Managed by the Charging Planner installer; use systemctl edit for over
 
 fail() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 
-[[ $# == 0 ]] || fail 'Usage: sudo bash install-linux.sh'
+usage() { printf 'Usage: sudo bash install-linux.sh [--prerelease]\n'; }
+
+curl_https() {
+  curl -q -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 180 --retry 2 "$@"
+}
+
+list_release_pages() {
+  local page=1 response
+  while :; do
+    response=$(curl_https -D "$stage/releases.headers" \
+      "https://api.github.com/repos/$repo/releases?per_page=100&page=$page") || return 1
+    # A raw NUL cannot occur in JSON, even when the response spans multiple lines.
+    printf '\0%s' "$response"
+    grep -Eiq '^link:.*; rel="next"' "$stage/releases.headers" || break
+    ((page += 1))
+  done
+}
+
+resolve_release_tag() {
+  local channel=$1 tag version='^v[0-9]+\.[0-9]+\.[0-9]+' suffix='' build='(\+[0-9A-Za-z.-]+)?$'
+  if [[ $channel == prerelease ]]; then
+    # Compare publication dates across all pages rather than relying on list order.
+    tag=$(list_release_pages | "$node_bin" -e '
+      let latest, newest = -Infinity;
+      for (const page of require("node:fs").readFileSync(0, "utf8").split("\0").slice(1)) {
+        const releases = JSON.parse(page);
+        if (!Array.isArray(releases)) process.exit(1);
+        for (const release of releases) {
+          if (release.draft !== false || release.prerelease !== true) continue;
+          const published = Date.parse(release.published_at);
+          if (published > newest) {
+            latest = release;
+            newest = published;
+          }
+        }
+      }
+      if (latest) {
+        if (typeof latest.tag_name !== "string" || !latest.tag_name) process.exit(1);
+        console.log(latest.tag_name);
+      }
+    ') || fail 'Could not resolve the latest GitHub prerelease.'
+    [[ -n $tag ]] || fail 'No published GitHub prerelease found.'
+    suffix='(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?'
+  else
+    tag=$(curl_https "https://api.github.com/repos/$repo/releases/latest" | "$node_bin" -e '
+      const release = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+      if (typeof release.tag_name !== "string" || release.draft || release.prerelease) process.exit(1);
+      console.log(release.tag_name);
+    ') || fail 'Could not resolve the latest stable GitHub release.'
+  fi
+  [[ $tag =~ $version$suffix$build ]] || fail "Unexpected release tag: $tag"
+  printf '%s\n' "$tag"
+}
+
+# Let tests source the release resolver without running the installer.
+[[ ${BASH_SOURCE[0]} == "$0" ]] || return 0
+set -euo pipefail
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+umask 022
+
+channel=stable
+case "$#:${1-}" in
+  0:) ;;
+  1:--prerelease) channel=prerelease ;;
+  1:-h|1:--help) usage; exit 0 ;;
+  *) usage >&2; exit 1 ;;
+esac
 [[ $EUID == 0 ]] || fail 'Run as root (sudo bash install-linux.sh).'
 for tool in curl flock node sha256sum systemctl systemd-notify tar; do
   command -v "$tool" >/dev/null || fail "Required command not found: $tool"
@@ -78,17 +140,8 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-curl_https() {
-  curl -q -fsSL --proto '=https' --proto-redir '=https' --connect-timeout 10 --max-time 180 --retry 2 "$@"
-}
-
-# Resolve the latest stable tag once so both downloads come from the same release.
-tag=$(curl_https "https://api.github.com/repos/$repo/releases/latest" | "$node_bin" -e '
-  const release = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
-  if (typeof release.tag_name !== "string" || release.draft || release.prerelease) process.exit(1);
-  console.log(release.tag_name);
-') || fail 'Could not resolve the latest stable GitHub release.'
-[[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+(\+[0-9A-Za-z.-]+)?$ ]] || fail "Unexpected release tag: $tag"
+# Resolve the tag once so both downloads come from the same release.
+tag=$(resolve_release_tag "$channel")
 printf 'Downloading Charging Planner %s…\n' "$tag"
 base="https://github.com/$repo/releases/download/$tag"
 curl_https "$base/$archive" -o "$stage/$archive" || fail "The latest release ($tag) does not provide a downloadable combined Linux archive."
